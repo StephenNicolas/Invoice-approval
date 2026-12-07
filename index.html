@@ -963,7 +963,7 @@ function refreshAll(){applyPL();setSub();stats();fill();roles(!$('home').hidden?
 document.addEventListener('focusout',()=>{if(redrawLater){redrawLater=false;setTimeout(()=>{if(cur&&!busyIn('det'))show(cur.id,true)},50)}});
 function rec(prefix,snap){Object.keys(LW).filter(k=>k.startsWith(prefix)).forEach(k=>delete LW[k]);snap.docs.forEach(d=>{LW[prefix+d.id]=JSON.stringify(d.data())})}
 function applySettings(){const s=SNAP.settings;if(!s||!s.exists)return;const d=s.data();
-  JOBS=d.jobs||JOBS;PMS=d.pms||PMS;PMMAIL=d.pmMail||PMMAIL;if(d.sups&&(d.sups.length||!SUP.length))SUP=d.sups.map(x=>({...x}));JREN=d.jren||{};ARCH=d.arch||'';LINKS=d.links||{};
+  const keepJobs=!(d.jobs&&d.jobs.length)&&JOBS.length;if(!keepJobs)JOBS=d.jobs||JOBS;if(keepJobs&&SB)setTimeout(pushSettings,0);PMS=d.pms||PMS;PMMAIL=d.pmMail||PMMAIL;if(d.sups&&(d.sups.length||!SUP.length))SUP=d.sups.map(x=>({...x}));JREN=d.jren||{};ARCH=d.arch||'';LINKS=d.links||{};
   if(typeof d.fresh==='boolean'&&d.fresh!==FRESH&&!SB){FRESH=d.fresh;HIST=FRESH?BUILTIN:[];INV=[...INV.filter(i=>i.up),...(FRESH?[]:BUILTIN)]}}
 function applyInv(){const s=SNAP.inv;if(!s)return;const n={};s.docs.forEach(d=>{const {_id,...v}=d.data();n[_id||d.id]=v});st=n}
 function applyUp(){const s=SNAP.up;if(!s)return;const old=Object.fromEntries(INV.filter(i=>i.up).map(i=>[String(i.id),i]));
@@ -1060,7 +1060,7 @@ loadBase().then(([d,s])=>{
   d.forEach(i=>{i.L0=i.L.map(l=>l.slice())});added.forEach(i=>{i.L0=(i.L0||i.L).map(l=>l.slice())});
   if(FRESH){HIST=d;INV=[...added]}else{HIST=[];INV=[...added,...d]}
   setSub();
-  JOBS=savedJ||[...new Set(d.map(i=>i.j).filter(j=>j!=='Needs Review'))].sort().map(no=>no==='OX57'?{no,site:'Parkes Street, Parramatta',address:'5-7 Parkes Street (cnr Anderson St), Parramatta NSW 2150',words:'parkes, parks st, parramatta',pm:'',pmEmail:'',status:'Active'}:{no,site:'',address:'',words:'',pm:'',pmEmail:'',status:'Active'});
+  JOBS=(savedJ&&savedJ.length?savedJ:null)||[...new Set(d.map(i=>i.j).filter(j=>j!=='Needs Review'))].sort().map(no=>no==='OX57'?{no,site:'Parkes Street, Parramatta',address:'5-7 Parkes Street (cnr Anderson St), Parramatta NSW 2150',words:'parkes, parks st, parramatta',pm:'',pmEmail:'',status:'Active'}:{no,site:'',address:'',words:'',pm:'',pmEmail:'',status:'Active'});
   try{PMS=JSON.parse(localStorage.getItem('invPMs')||'null')}catch(e){}
   PMS=PMS||['Stephen Nicolas','Anthony Calavrias','Ahmed Zainedine'];
   {const j=JOBS.find(x=>x.no==='OX57');if(j&&!j.pm&&!localStorage.getItem?.('invPMset'))j.pm='Stephen Nicolas'}
