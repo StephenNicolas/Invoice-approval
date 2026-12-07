@@ -538,7 +538,7 @@ function jobForm(no){
         [...INV,...HIST].forEach(i=>{if(S(i).j===no)st[i.id].j=f.no});save()}}
     saveSet();$('jform').innerHTML='';drawJobs();fill();stats();list();if(cur)show(cur.id);
     if(!isNew&&f.no!==no)alertJob(`${no} is now ${f.no}. Its invoices moved with it, and new invoices marked ${no} will be filed under ${f.no}.`)};
-  const del=$('jfdel');if(del)del.onclick=()=>{const n=[...INV,...HIST].filter(i=>job(i)===no).length;
+  const del=$('jfdel');if(del)del.onclick=()=>{const n=INV.filter(i=>job(i)===no).length;
     if(n){$('jfn').textContent=`${no} has ${n} invoice${n>1?'s':''}. Move them to another job first, or rename the job instead.`;return}
     if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Sure? Delete '+no;del.classList.add('no');return}
     JOBS=JOBS.filter(x=>x.no!==no);saveSet();$('jform').innerHTML='';drawJobs();fill();list()};
