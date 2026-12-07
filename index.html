@@ -73,6 +73,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .miss{background:var(--new)}
 </style>
 <section id="home" hidden>
+  <div id="pack" style="margin-bottom:28px"></div>
   <h2>Save your work</h2><p class="hnote">Everything you set up (price list, jobs, managers, suppliers, notes, approvals and test invoices) is kept in this browser. Save a backup file to keep a copy, or to move it to another computer.</p>
   <div class="jc" id="bk"></div>
   <h2 style="margin-top:32px">Price list</h2><p class="hnote">The admin's price list of what each item should cost. Every invoice line with a matching part code is checked against it. Lines not on the list are checked against the last time you paid.</p>
@@ -90,7 +91,6 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
   <div class="jobs" id="jobs"></div>
   <h2 style="margin-top:32px">Project managers</h2><p class="hnote">Each name gets its own button in the green menu bar, showing only the jobs they manage. Pick a job's manager with Edit on its card. Their email is copied in on price queries.</p>
   <div id="pms" class="jobs"></div>
-  <div id="pack"></div>
   <h2 style="margin-top:32px">Test mode</h2><div id="fresh"></div>
   <h2 style="margin-top:32px">Old invoices</h2><p class="hnote">Archived invoices are hidden from the lists and counts, but they are still used for "last time we paid" price checks. You can bring any one back.</p>
   <div class="form" style="border-width:1px"><label>Archive every invoice dated before<input type="date" id="archD"></label><div class="btns" style="align-self:end;margin:0"><button class="btn pri" id="archGo">Archive them</button><button class="btn" id="archClr">Bring them all back</button></div><p class="note" id="archN" style="grid-column:1/-1;margin:0"></p></div>
@@ -690,7 +690,7 @@ function drawPL(){
 const saveCmp=()=>{try{localStorage.setItem('invLinks',JSON.stringify(LINKS));localStorage.setItem('invSP',JSON.stringify(SPI))}catch(e){}if(typeof pushSettings==='function'){pushSettings();pushSP()}};
 const grp=c=>LINKS[c]||c;
 function drawPack(){const b=$('pack');if(!b)return;if(!SB||PACK){b.innerHTML='';return}
-  b.innerHTML=`<h2 style="margin-top:32px">Price history</h2><div class="jc"><div class="ad">Load the <b>Oxford data pack</b> file once. It holds the prices from your 486 earlier invoices and your supplier list, so price checks and supplier recognition work. It is stored in your private database, not on GitHub.</div><div class="btns"><label class="btn pri" style="display:inline-flex;align-items:center;cursor:pointer">Load the data pack<input type="file" id="pkf" accept=".json" hidden></label></div><p class="note" id="pkn"></p></div>`;
+  b.innerHTML=`<h2 style="margin-top:0">Price history: load this first</h2><div class="jc"><div class="ad">Load the <b>Oxford data pack</b> file once. It holds the prices from your 486 earlier invoices and your supplier list, so price checks and supplier recognition work. It is stored in your private database, not on GitHub.</div><div class="btns"><label class="btn pri" style="display:inline-flex;align-items:center;cursor:pointer">Load the data pack<input type="file" id="pkf" accept=".json" hidden></label></div><p class="note" id="pkn"></p></div>`;
   $('pkf').onchange=e=>{if(e.target.files[0])importPack(e.target.files[0])}}
 function backupData(){const o={};try{for(let k=0;k<localStorage.length;k++){const key=localStorage.key(k);if(key&&key.startsWith('inv'))o[key]=localStorage.getItem(key)}}catch(e){}return o}
 function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localStorage.getItem('invLastBackup')||''}catch(e){}
@@ -701,6 +701,7 @@ function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localSto
     DL.save({filename:name,data:JSON.stringify({app:'Oxford Invoice Approvals',saved:new Date().toISOString(),data},null,1)}).then(()=>{try{localStorage.setItem('invLastBackup',todayISO())}catch(e){}drawBackup();$('bkn').textContent='Saved '+name+'. Keep it somewhere safe, like your OneDrive.'})
       .catch(e=>{$('bkn').textContent=e&&e.code==='declined'?'Save cancelled.':'Could not save the file here.'})};
   $('bkLoad').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{let j;try{j=JSON.parse(t)}catch(x){$('bkn').textContent='That is not a backup file from this app.';return}
+    if(j&&j.app==='Oxford data pack'){if(SB){importPack(f,$('bkn'))}else{$('bkn').textContent='That is the data pack. This copy already has the price history built in.'}return}
     if(!j||j.app!=='Oxford Invoice Approvals'||!j.data){$('bkn').textContent='That is not a backup file from this app.';return}
     const n=$('bkn');n.innerHTML=`Backup from ${esc(new Date(j.saved).toLocaleString('en-AU'))}. Loading it replaces what is in this browser now. <button class="btn no" id="bkYes">Load it</button> <button class="btn" id="bkNo">Cancel</button>`;
     $('bkNo').onclick=()=>drawBackup();
@@ -1044,7 +1045,7 @@ async function supaStart(){
   PACK=!!sup;return [inv,sup?sup.data.list:[]];
 }
 let PACK=true;
-async function importPack(f){const n=$('pkn');try{const j=JSON.parse(await f.text());if(!j||j.app!=='Oxford data pack')throw 0;
+async function importPack(f,n){n=n||$('pkn');try{const j=JSON.parse(await f.text());if(!j||j.app!=='Oxford data pack')throw 0;
     n.textContent='Uploading your price history…';const rows=[{path:'hist/suppliers',data:{list:j.suppliers}}];for(let k=0;k*60<j.invoices.length;k++)rows.push({path:'hist/c'+String(k).padStart(3,'0'),data:{k,list:j.invoices.slice(k*60,k*60+60)}});
     for(let k=0;k<rows.length;k+=10){const {error}=await SB.from('docs').upsert(rows.slice(k,k+10));if(error)throw error}
     {const {data:cs}=await SB.from('docs').select('path,data').eq('path','app/settings');const cur=cs&&cs[0]&&cs[0].data;if(cur&&!(cur.sups||[]).length){const {error}=await SB.from('docs').upsert({path:'app/settings',data:{...cur,sups:j.suppliers}});if(error)throw error}}
