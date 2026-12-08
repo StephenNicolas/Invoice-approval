@@ -161,6 +161,8 @@ summary::-webkit-details-marker{display:none}
 .bd[aria-pressed=true]{background:var(--zone);box-shadow:inset 0 0 0 2px var(--cob)}
 .bd .newb{background:#d1242f;color:#fff;border-radius:99px;padding:0 7px;font-size:12px;font-weight:700;margin-left:6px}
 .st-Awaiting{background:var(--dn);color:var(--dnI)}.st-Approved{background:var(--ok);color:var(--okI)}.st-Rejected{background:var(--bad);color:var(--badI)}.st-New{background:var(--line);color:var(--ink)}
+.jnew{display:inline-block;vertical-align:middle;background:#d1242f;color:#fff;border-radius:99px;padding:1px 8px;font:700 12px Inter,system-ui,sans-serif;margin-left:8px;letter-spacing:0;animation:jpulse 1.6s ease-in-out 3}
+@keyframes jpulse{50%{box-shadow:0 0 0 5px rgba(209,36,47,.25)}}
 .role .cnt{background:#d1242f;color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-left:6px}
 @media(max-width:820px){.main{grid-template-columns:1fr}.side{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}#list{max-height:46vh;overflow-y:auto}}
 </style>
@@ -320,7 +322,7 @@ function list(){
   $('list').innerHTML=js.map(j=>{
     const all=Object.values(by[j]).flatMap(t=>Object.values(t).flat());
     const tot=all.reduce((a,i)=>a+(i.sub||0),0),fl=all.reduce((a,i)=>a+i.fl,0);
-    return `<details class="job" open><summary><h2>${esc(j)}</h2><small>${all.length} inv · ${money(tot)}${fl?` · ${fl} rise${fl>1?'s':''}`:''}</small></summary>`+
+    return `<details class="job" open><summary><h2>${esc(j)}${jobNew(j)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j)} new</span>`:''}</h2><small>${all.length} inv · ${money(tot)}${fl?` · ${fl} rise${fl>1?'s':''}`:''}</small></summary>`+
       KO.filter(k=>by[j][k]).map(k=>{const T=by[j][k],tv=Object.values(T).flat();return `<div class="kh k${k}">${KN[k]}<small>${tv.length} · ${money(tv.reduce((a,i)=>a+(i.sub||0),0))}</small></div>`+Object.keys(T).sort().map(s=>{const v=T[s],t=v.reduce((a,i)=>a+(i.sub||0),0),f=v.reduce((a,i)=>a+i.fl,0);
         return `<details class="sup" open><summary>${esc(s)}<small>${v.length} · ${money(t)}${f?` <span class="pill bad">${f}</span>`:''}</small></summary>`+
         v.map(i=>`<button class="inv" data-id="${esc(i.id)}" ${cur&&cur.id===i.id?'aria-current="true"':''}><span class="dot ${S(i).s.split(' ')[0]}" title="${esc(S(i).s)}"></span><span>${esc(i.cr?'Credit '+i.n:i.n)}${i.up?' <span class="pill dn">just added</span>':''}${arch(i)?' <span class="pill" style="background:var(--line)">archived</span>':''}</span><span class="num">${money(i.sub)}</span><span class="sub">${ddmm(i.d)} · <span class="pill st-${S(i).s.split(' ')[0]}">${esc(S(i).s==="Awaiting PM"&&jobPM(i)?"Waiting for "+jobPM(i).split(" ")[0]:S(i).s)}</span>${(role==='admin'&&S(i).nA)||(role==='pm'&&S(i).nP&&S(i).s==='Awaiting PM')?' <span class="pill bad">new</span>':''}${i.fl?` · <span class="pill bad">${i.fl} price rise${i.fl>1?'s':''}</span>`:''}${i.dn?` · <span class="pill dn">${i.dn} cheaper</span>`:''}</span></button>`).join('')+'</details>'}).join('')}).join('')+'</details>';
@@ -342,7 +344,7 @@ function linesTable(i){
 }
 function show(id,auto){
   const i=byId(id);if(!i)return;cur=i;if(!auto&&role==='admin'&&st[i.id]&&st[i.id].nA){st[i.id].nA=0;save();roles(false);board()}
-  if(!auto&&role==='pm'&&st[i.id]&&st[i.id].nP&&jobPM(i)===pmName){st[i.id].nP=0;save();roles(false);board()}const s=S(i);
+  if(!auto&&role==='pm'&&jobPM(i)===pmName&&isMe(pmName)&&((st[i.id]&&st[i.id].nP)||newJ(i))){st[i.id]={...S(i),nP:0,ps:1};save();roles(false);board();setTimeout(list,0)}const s=S(i);
   document.querySelectorAll('.inv').forEach(b=>b.toggleAttribute('aria-current',b.dataset.id===String(i.id)));
   const match={reference:'job number on invoice','site address':'matched by site address',none:'no job number found',manual:'set by admin'}[S(i).j?'manual':i.m];
   const mail=email(i),hasPdf=i.pdf||BYTES[i.id]||i.pdfAsset;
@@ -497,11 +499,14 @@ function dz(el,cb){
 }
 dz($('drop'),f=>handle(f));$('file').onchange=e=>{handle([...e.target.files]);e.target.value=''};
 const jobPM=i=>(JOBS.find(j=>j.no===job(i))||{}).pm||'';
-const pmNew=n=>INV.filter(i=>!arch(i)&&S(i).s==='Awaiting PM'&&S(i).nP&&jobPM(i)===n).length;
+let ME='';const isMe=n=>!SB||!pmMail(n)||ME===pmMail(n).toLowerCase();
+const newJ=i=>!!i.up&&!arch(i)&&!(st[i.id]&&st[i.id].ps)&&S(i).s!=='Approved'&&S(i).s!=='Rejected';
+const jobNew=no=>INV.filter(i=>job(i)===no&&newJ(i)).length;
+const pmNew=n=>INV.filter(i=>!arch(i)&&jobPM(i)===n&&((S(i).s==='Awaiting PM'&&S(i).nP)||newJ(i))).length;
 function roles(on){
   const cur=on===true?'home':on==='approved'?'approved':on==='db'?'db':role==='pm'?'pm:'+pmName:'admin';
   const nA=INV.filter(i=>S(i).nA).length;
-  $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices waiting for approval">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
+  $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices on their jobs">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
 }
 $('roles').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r;if(r==='home')home(true);else if(r==='approved')approvedView();else if(r==='db')dbView();else if(r==='admin')setRole('admin');else setRole('pm',r.slice(3))};
 function setRole(r,name){role=r;if(r==='pm')pmName=name??pmName;home(false);roles(false);list();
@@ -518,7 +523,7 @@ function home(on){
 function drawJobs(){
   const SO={Active:0,'DLP period':1,Finished:2},cards=JOBS.slice().sort((a,b)=>(SO[a.status]||0)-(SO[b.status]||0)||a.no.localeCompare(b.no)).map(j=>{
     const all=INV.filter(i=>job(i)===j.no),v=all.filter(i=>!arch(i)),na=all.length-v.length,tot=v.reduce((a,i)=>a+(i.sub||0),0),nw=v.filter(i=>S(i).s==='New').length,pm=v.filter(i=>S(i).s==='Awaiting PM').length,up=v.reduce((a,i)=>a+i.fl,0);
-    return `<div class="jc ${j.status==='Finished'?'fin':''}"><div class="no">${esc(j.no)}</div><div class="site">${esc(j.site||'Site name not set')}</div><div class="ad">${esc(j.address||'No address yet')}</div><div class="pm">PM: ${esc(j.pm||'not set')}${j.status==='Finished'?' · Finished':''}</div>${j.status==='DLP period'?`<div><span class="pill dlp">DLP period${j.dlpEnd?` · ends ${ddmm(j.dlpEnd)}`:''}</span>${j.dlpEnd&&j.dlpEnd<todayISO()?' <span class="pill bad">DLP ended</span>':j.dlpEnd&&j.dlpEnd<=addDays(30)?' <span class="pill new">ends within 30 days</span>':''}</div>`:''}
+    return `<div class="jc ${j.status==='Finished'?'fin':''}"><div class="no">${esc(j.no)}${jobNew(j.no)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j.no)} new</span>`:''}</div><div class="site">${esc(j.site||'Site name not set')}</div><div class="ad">${esc(j.address||'No address yet')}</div><div class="pm">PM: ${esc(j.pm||'not set')}${j.status==='Finished'?' · Finished':''}</div>${j.status==='DLP period'?`<div><span class="pill dlp">DLP period${j.dlpEnd?` · ends ${ddmm(j.dlpEnd)}`:''}</span>${j.dlpEnd&&j.dlpEnd<todayISO()?' <span class="pill bad">DLP ended</span>':j.dlpEnd&&j.dlpEnd<=addDays(30)?' <span class="pill new">ends within 30 days</span>':''}</div>`:''}
       <div class="nums"><span class="pill ok">${v.length} invoice${v.length===1?'':'s'} · ${money(tot)}</span>${KO.map(k=>{const t=v.filter(i=>kind(i)===k).reduce((a,i)=>a+(i.sub||0),0);return t?`<span class="pill k${k}">${KN[k]} ${money(t)}</span>`:''}).join('')}${nw?`<span class="pill new">${nw} for admin</span>`:''}${pm?`<span class="pill dn">${pm} for PM</span>`:''}${up?`<span class="pill bad">${up} price rise${up>1?'s':''}</span>`:''}${na?`<span class="pill" style="background:var(--line)">${na} archived</span>`:''}</div>
       <div class="btns"><button class="btn pri" data-open="${esc(j.no)}">Open invoices</button><button class="btn" data-edit="${esc(j.no)}">Edit</button></div></div>`}).join('');
   const nr=live().filter(i=>job(i)==='Needs Review').length;
@@ -1042,7 +1047,7 @@ async function supaStart(){
   if(/type=recovery/.test(location.hash)){await newPassword();history.replaceState(null,'',location.pathname)}
   if(!session)await loginScreen();
   ({data:{session}}=await SB.auth.getSession());
-  const who=$('who');if(who){who.hidden=false;who.querySelector('span').textContent=session.user.email}
+  ME=(session.user.email||'').toLowerCase();const who=$('who');if(who){who.hidden=false;who.querySelector('span').textContent=session.user.email}
   SB.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT')location.reload()});
   const {data:packs,error}=await SB.from('docs').select('path,data').like('path','hist/%').order('path');if(error)throw error;
   const sup=packs.find(r=>r.path==='hist/suppliers'),inv=packs.filter(r=>/^hist\/c\d+$/.test(r.path)).sort((a,b)=>a.data.k-b.data.k).flatMap(r=>r.data.list);
