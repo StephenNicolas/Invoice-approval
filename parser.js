@@ -8,7 +8,7 @@
   const CODE_RE = /^\s{0,4}\*?([A-Z0-9][A-Z0-9\-./+#()*]{2,})\s{1,}(.*)$/;
   const STOP = /total|subtotal|sub total|gst|balance|amount due|bsb|acc|abn|page|freight|invoice|date|phone|tel|fax|po box|nsw|due/i;
   const HDR = /(Description|DESCRIPTION|Item Code|PART NUMBER|Part Number)/;
-  const END = /(Total Excl|Sub-?\s?Total|SUBTOTAL|Subtotal|Sub Total|Sale Amt|TOTAL GST|Total incl|Payment Terms|Payment Method|Notes:|NOTE:|Goods must be|Bank Details|Direct Debit)/i;
+  const END = /(Total Excl|Sub-?\s?Total|SUBTOTAL|Subtotal|Sub Total|Sale Amt|Sale Amount|TOTAL GST|Total incl|Payment Terms|Payment Method|Notes:|NOTE:|Goods must be|Bank Details|Direct Debit)/i;
   const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
   const money = s => parseFloat(s.replace(/[$,]/g, ''));
   const r2 = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
@@ -73,14 +73,19 @@
         if (best) { found = best[1]; total = best[2]; }
         if (!found && cands.some(c => Math.abs(c - total) < 0.01) && /[A-Za-z]{3}/.test(ln.slice(0, nums[0].index))) found = [1, total, total, 1];
         if (found) {
-          const text = ln.slice(0, nums[0].index).trim();
-          const m = ln.match(CODE_RE);
+          let text = ln.slice(0, nums[0].index).trim(), src = ln, cut = nums[0].index;
+          // quantity first: "30  FUSES  FUSES 80AMP BACK WIRED  $13.00  $390.00"
+          if (!text && nums.length >= 3 && Math.abs(vals[0] - found[0]) < 1e-9) {
+            const seg = ln.slice(nums[0].index + nums[0][0].length, nums[1].index).trim();
+            if (/[A-Za-z]{3}/.test(seg)) { text = seg; src = seg; cut = seg.length; }
+          }
+          const m = src.match(CODE_RE);
           if (STOP.test(text) && !m) { last = null; continue; }
           let code = '', desc = '';
           if (m && (/\d/.test(m[1]) || (/[A-Z]/.test(m[1]) && m[1] === m[1].toUpperCase() && m[1].length >= 4))) {
             code = m[1].replace(/^[*#]+|[*#]+$/g, '');
-            const start = ln.length - m[2].length;
-            desc = ln.slice(start, nums[0].index).trim();
+            const start = src.length - m[2].length;
+            desc = src.slice(start, cut).trim();
           } else desc = text;
           desc = desc.replace(/\s{2,}/g, ' ');
           if (!desc && !code) continue;
@@ -88,6 +93,7 @@
           items.push(last); continue;
         }
       }
+      if (last && /deliver|pick ?up|\d{1,2}\/\d{1,2}\/\d{2,4}|\b0\d{3}\s?\d{3}\s?\d{3}\b/i.test(ln)) { last = null; continue; }
       if (last && ln.trim() && !nums.length && ln.length - ln.trimStart().length >= 4 && last.desc.length < 80 && !STOP.test(ln)) {
         last.desc = (last.desc + ' ' + ln.trim().replace(/\s{2,}/g, ' ')).trim();
         if (last.desc.length > 60) last = null;
@@ -119,7 +125,7 @@
     return { ...rec, supplier: suppliers ? findSupplier(t, suppliers) : null, jobs, job_match: how,
       job: jobs.length ? jobs[0] : 'Needs Review', invoice_no: findInvNo(t, fname), date: findDate(t),
       is_credit: /CREDIT NOTE|Credit Note Number/.test(t), email: ((acc[0] || emails[0] || '') + '').replace(/\.$/, ''),
-      subtotal: findAmount(t, ['Total Excl GST', 'Subtotal Ex GST', String.raw`Sub-?\s?Total:?`, 'Subtotal:?', String.raw`Sale Amt\.?:?`, String.raw`^\s+.{0,100}\bTOTAL(?! AMOUNT| GST| AUD)`]),
+      subtotal: findAmount(t, ['Total Excl GST', 'Subtotal Ex GST', String.raw`Sub-?\s?Total:?`, 'Subtotal:?', String.raw`Sale Amt\.?:?`, String.raw`Sale Amount:?`, String.raw`^\s+.{0,100}\bTOTAL(?! AMOUNT| GST| AUD)`]),
       total: findAmount(t, ['Total incl GST', 'TOTAL AUD', String.raw`Total Amt\.?:`, String.raw`\bTOTAL:`, String.raw`\bTotal\b(?! Excl| GST| AUD)`, 'Balance Due:?', 'Amount Due:?']),
       lines: parseLines(t) };
   }
