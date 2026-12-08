@@ -521,7 +521,7 @@ async function handle(files,target,opts){const forced=opts&&opts.redo;
       if(!r.unreadable&&!r.supplier){const ns=newSupplier(lay.raw||lay.text);if(ns){r.supplier=ns.name;r.newSup=ns}}
       if(target&&(r.unreadable||(r.invoice_no===target.n))){BYTES[target.id]=bytes;DOCS[target.id]=doc;target.pdf=target.pdf||0;if(target.up)shareFile(target,bytes);li.textContent=`Opened ${f.name} on invoice ${target.n}.`;lastId=target.id;continue}
       const dup=!forced&&!r.unreadable&&INV.find(o=>sameNo(o.n,r.invoice_no)&&(!r.supplier||o.s===r.supplier||o.s==='Unknown supplier'));
-      const redo=forced?(INV.includes(forced)?forced:null):dup&&dup.up&&(dup.s==='Unknown supplier'||!(dup.L||[]).length)?dup:null;
+      const redo=forced?(INV.find(x=>x.id===forced.id)||null):dup&&dup.up&&(dup.s==='Unknown supplier'||!(dup.L||[]).length)?dup:null;
       if(dup&&!redo){BYTES[dup.id]=bytes;DOCS[dup.id]=doc;if(dup.up)shareFile(dup,bytes);li.innerHTML=`<span class="pill dup">double-up</span> <b>${esc(f.name)}</b> is ${esc(dup.s)} ${esc(dup.n)}, which is already in the list (${esc(S(dup).s.toLowerCase())}, job ${esc(job(dup))}). Not added again. Click to open it.`;li.style.cursor='pointer';li.onclick=()=>show(dup.id);lastId=dup.id;continue}
       const id=redo?redo.id:'u'+Date.now()+Math.floor(Math.random()*1e4);
       const rec=r.unreadable?{id,up:1,s:'Unknown supplier',n:f.name,d:null,j:'Needs Review',m:'none',sub:null,tot:null,e:'',cr:false,f:f.name,L:[],fl:0,dn:0,lines:[]}
@@ -763,17 +763,24 @@ function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localSto
     $('bkNo').onclick=()=>drawBackup();
     $('bkYes').onclick=()=>{try{Object.keys(backupData()).forEach(k=>localStorage.removeItem(k));Object.entries(j.data).forEach(([k,v])=>{if(k.startsWith('inv'))localStorage.setItem(k,v)});if(SHARED)localStorage.setItem('invPushOnLoad','1');location.reload()}catch(x){n.textContent='Could not load it: this browser would not store that much.'}}})};
 }
+let REREAD=0;
+function mergeDups(){const ups=INV.filter(i=>i.up),gone=new Set(),num=i=>Number(String(i.id).replace(/\D/g,''))||0;let n=0;
+  for(const a of ups)for(const b of ups){if(a===b||gone.has(a.id)||gone.has(b.id)||a.s!==b.s||!!a.cr!==!!b.cr||!sameNo(a.n,b.n))continue;
+    const sa=!!st[a.id],sb=!!st[b.id];let keep,drop;if(sa!==sb){keep=sa?a:b;drop=sa?b:a}else{keep=num(a)<=num(b)?a:b;drop=keep===a?b:a}
+    if(num(drop)>num(keep)){const k=INV.findIndex(x=>x.id===keep.id);if(k>=0)INV[k]={...drop,id:keep.id,pdfAsset:keep.pdfAsset||drop.pdfAsset,j:keep.j&&keep.j!=='Needs Review'?keep.j:drop.j}}
+    gone.add(drop.id);n++}
+  if(n){INV=INV.filter(i=>!gone.has(i.id));gone.forEach(id=>{delete st[id];delete BYTES[id]});if(cur&&gone.has(cur.id))cur=null;save()}return n}
 function drawReread(){const b=$('reread');if(!b)return;const up=INV.filter(i=>i.up),ok=up.filter(i=>hasPdf(i));
   if(!up.length){b.innerHTML='';return}
   b.innerHTML=`<h2 style="margin-top:32px">Read invoices again</h2><p class="hnote">Runs every uploaded invoice through the latest invoice reader. Statuses, approvals, notes, comments and jobs you changed are kept.</p>
     <div class="jc"><div class="ad">${ok.length} of ${up.length} uploaded invoice${up.length===1?'':'s'} can be read again${ok.length<up.length?` (${up.length-ok.length} ${up.length-ok.length===1?'has':'have'} no PDF saved)`:''}.</div><div class="btns"><button class="btn pri" id="rrGo" ${ok.length?'':'disabled'}>Read all ${ok.length} again</button></div><p class="note" id="rrN" aria-live="polite"></p></div>`;
-  $('rrGo').onclick=async()=>{const btn=$('rrGo'),n=$('rrN');btn.disabled=true;let k=0,fixed=0,fail=0;
+  $('rrGo').onclick=async()=>{const btn=$('rrGo'),n=$('rrN');btn.disabled=true;REREAD=1;let k=0,fixed=0,fail=0;
     for(const i of INV.filter(i=>i.up&&hasPdf(i))){k++;n.textContent=`Reading ${k} of ${ok.length}: ${i.s} ${i.n}…`;
       const before=JSON.stringify([i.s,i.n,i.sub,(i.L||[]).length]);
       try{const bytes=await pdfBytes(i);await handle([new File([bytes],i.f||(i.n+'.pdf'),{type:'application/pdf'})],null,{redo:i});
         const now=INV.find(x=>x.id===i.id);if(now&&JSON.stringify([now.s,now.n,now.sub,(now.L||[]).length])!==before)fixed++}catch(e){fail++}}
-    save();stats();fill();list();drawJobs();drawSups();btn.disabled=false;
-    n.textContent=`Done: read ${k} invoice${k===1?'':'s'} again. ${fixed} changed${fail?`, ${fail} could not be read`:''}. Any new suppliers were added to the suppliers list.`}}
+    REREAD=0;const md=mergeDups();save();stats();fill();list();drawJobs();drawSups();btn.disabled=false;
+    n.textContent=`Done: read ${k} invoice${k===1?'':'s'} again. ${fixed} changed${md?`, ${md} duplicate cop${md===1?'y':'ies'} merged`:''}${fail?`, ${fail} could not be read`:''}. Any new suppliers were added to the suppliers list.`}}
 function delInvs(v){const ids=new Set(v.map(i=>i.id)),files=v.map(i=>i.pdfAsset).filter(Boolean);
   INV=INV.filter(i=>!ids.has(i.id));ids.forEach(id=>{delete st[id];delete BYTES[id];delete DOCS[id]});if(cur&&ids.has(cur.id))cur=null;save();
   if(SB&&files.length)SB.storage.from('invoices').remove(files).catch(()=>{});roles(false);stats();fill();list();board();if(typeof drawJobs==='function'&&!$('home').hidden)drawJobs()}
@@ -1029,7 +1036,7 @@ function pushSP(){const w={};for(const sp in SPI){const e=Object.entries(SPI[sp]
 function pushAll(){pushSettings();pushSt();pushUp();pushPL();pushSP()}
 const busyIn=id=>{const a=document.activeElement;return a&&$(id)&&$(id).contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
 let redrawLater=false;
-function refreshAll(){applyPL();setSub();stats();fill();roles(!$('home').hidden?true:!$('apv').hidden?'approved':!$('dbv').hidden?'db':false);list();
+function refreshAll(){if(!REREAD)mergeDups();applyPL();setSub();stats();fill();roles(!$('home').hidden?true:!$('apv').hidden?'approved':!$('dbv').hidden?'db':false);list();
   if(!$('home').hidden&&!busyIn('home')){drawBackup();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
   if(!$('apv').hidden)drawApv();if(!$('dbv').hidden&&!busyIn('dbv'))drawDB();
   if(cur&&$('home').hidden){if(busyIn('det'))redrawLater=true;else{const c=byId(cur.id);if(c)show(c.id,true)}}}
