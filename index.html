@@ -871,7 +871,7 @@ async function makeZip(v,label,n,b){
     for(const i of v){k++;n.textContent=`Stamping ${k} of ${v.length}…`;const s=S(i);
       const d=i.d||'0000-00-00',[y,m]=d.split('-'),month=i.d?`${y}-${m} ${MON[+m-1]}`:'No date';
       const path=`${safe(job(i))}/${KN[kind(i)].replace('&','and')}/${month}/${safe(i.s)}/${safe(`${i.d||'no date'} ${i.s} ${i.cr?'credit '+i.n:i.n}`)}.pdf`;
-      let bytes=null;try{bytes=(i.pdf||BYTES[i.id])?await pdfBytes(i):null}catch(e){}
+      let bytes=null;try{bytes=(i.pdf||i.pdfAsset||BYTES[i.id])?await pdfBytes(i):null}catch(e){}
       if(bytes){const line=s.at?`by ${s.by||'project manager'} on ${ddmm(s.at)}`:'(approved before this app was in use)';
         let out;try{out=await MarkPdf.approve(window.PDFLib,bytes,line,s.pc||'')}catch(e){out=bytes}
         zip.file(path,out,{binary:true})}else missing++;
