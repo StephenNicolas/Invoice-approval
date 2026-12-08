@@ -110,6 +110,8 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .mon{font:600 18px "Space Grotesk",sans-serif;margin:22px 0 6px}
 .dbt input{min-height:36px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg);font-size:15px;width:100%;min-width:90px}.dbt td.num input{text-align:right;width:110px}.dbt tr.chg td{background:var(--new)}
 .rep{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}.rep>span:first-child{flex:1 1 280px}
+.stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
+.aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
 .aptab tr.go{cursor:pointer}.aptab tr.go:hover td{background:var(--zone)}
 </style>
 <section id="apv" hidden>
@@ -884,12 +886,13 @@ async function makeZip(v,label,n,b){
     const name=`Approved invoices ${label} ${todayISO()}.zip`.replace(/[^\p{L}\p{N} ._-]+/gu,' ');
     await DL.save({filename:name,data:blob});
     v.forEach(i=>{st[i.id]={...S(i),dl:todayISO()}});save();
-    n.textContent=`Saved ${name}: ${v.length} invoice${v.length===1?'':'s'}${missing?`, ${missing} without a PDF (listed in the spreadsheet)`:''}.`;
+    n.textContent=`Saved ${name}: ${v.length} invoice${v.length===1?'':'s'}${missing?`. ${missing} had no PDF saved, so ${missing===1?'it is':'they are'} only in the spreadsheet: drop ${missing===1?'that PDF':'those PDFs'} on the Admin page again to attach ${missing===1?'it':'them'}`:''}.`;
   }catch(e){n.textContent={declined:'Download cancelled.',rate_limited:'Another download is waiting. Try again in a moment.',host_unavailable:'This app cannot save files. Open it in a browser on a computer.'}[e&&e.code]||'Could not make the zip here.'}
-  b.disabled=false;if(!$('apv').hidden)drawApv();else zipCount();
+  b.disabled=false;if(!$('apv').hidden){const m=n.textContent;drawApv();$('apN').textContent=m}else zipCount();
 }
 /* ---- Approved tab: one job at a time ---- */
-let apJob='';
+let apJob='';const apSel=new Set();
+const hasPdf=i=>!!(i.pdf||i.pdfAsset||BYTES[i.id]);
 function approvedView(){$('dbv').hidden=true;$('home').hidden=true;['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true;$('apv').hidden=false;roles('approved');drawApv()}
 function drawApv(){
   const appr=INV.filter(i=>S(i).s==='Approved'&&!arch(i)),js=[...new Set([...JOBS.map(j=>j.no),...appr.map(job)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b));
@@ -897,16 +900,17 @@ function drawApv(){
   $('apTabs').innerHTML=js.map(j=>{const c=appr.filter(i=>job(i)===j).length;return `<button role="tab" data-j="${esc(j)}" aria-pressed="${j===apJob}">${esc(j)}<small>${c}</small></button>`}).join('');
   const v=appr.filter(i=>job(i)===apJob).sort((a,b)=>(b.d||'').localeCompare(a.d||'')||a.s.localeCompare(b.s)),nw=v.filter(i=>!S(i).dl),tot=v.reduce((a,i)=>a+(i.sub||0),0),J=JOBS.find(j=>j.no===apJob)||{};
   const months={};v.forEach(i=>{const k=i.d?i.d.slice(0,7):'No date';(months[k]??=[]).push(i)});
+  [...apSel].forEach(id=>{if(!appr.some(i=>i.id===id))apSel.delete(id)});const selV=appr.filter(i=>apSel.has(i.id)),noPdf=v.filter(i=>!hasPdf(i)).length;
   $('apBody').innerHTML=`<div class="apsum"><div><h2>${esc(apJob)} approved invoices</h2><p>${esc([J.site,J.pm?'PM: '+J.pm:''].filter(Boolean).join(' · '))}${J.site||J.pm?' · ':''}${v.length} invoice${v.length===1?'':'s'} · ${money(tot)} ex GST${nw.length&&nw.length<v.length?` · ${nw.length} not downloaded yet`:''}</p></div>
-    <div class="btns" style="margin:0">${DL?`${nw.length&&nw.length<v.length?`<button class="btn pri" id="apNew">Download new ones (${nw.length})</button>`:''}<button class="btn ${nw.length&&nw.length<v.length?'':'pri'}" id="apAll" ${v.length?'':'disabled'}>Download zip for ${esc(apJob)} (${v.length})</button>`:''}</div></div><p class="note" id="apN"></p>`+
+    <div class="btns" style="margin:0">${DL?`${nw.length&&nw.length<v.length?`<button class="btn pri" id="apNew">Download new ones (${nw.length})</button>`:''}<button class="btn ${nw.length&&nw.length<v.length?'':'pri'}" id="apAll" ${v.length?'':'disabled'}>Download zip for ${esc(apJob)} (${v.length})</button><button class="btn" id="apSel" ${selV.length?'':'disabled'}>Download ticked (${selV.length})</button><button class="btn" id="apEvery" ${appr.length?'':'disabled'}>Download every job (${appr.length})</button>`:''}</div></div><p class="note" id="apN">${noPdf?`${noPdf} of these ${noPdf===1?'has':'have'} no PDF saved in the shared database (marked <b>No PDF</b>). Drop ${noPdf===1?'that PDF':'those PDFs'} on the Admin page again and ${noPdf===1?'it':'they'} will be attached.`:'Tick invoices to download just those, or use the buttons to download a whole job or everything.'}</p>`+
     (v.length?Object.keys(months).sort().reverse().map(m=>{const [y,mo]=m.split('-');const rows=months[m];
-      return `<h3 class="mon">${mo?MON[+mo-1]+' '+y:m} <small class="note">${rows.length} · ${money(rows.reduce((a,i)=>a+(i.sub||0),0))}</small></h3><div class="scroll"><table class="aptab"><thead><tr><th>Date</th><th>Type</th><th>Supplier</th><th>Invoice</th><th class="num">Ex GST</th><th>Approved by</th><th>Comment</th><th>Downloaded</th></tr></thead><tbody>`+
-      rows.map(i=>{const s=S(i);return `<tr class="go" data-id="${esc(i.id)}"><td class="num">${ddmm(i.d)}</td><td><span class="pill k${kind(i)}">${KN[kind(i)]}</span></td><td>${esc(i.s)}</td><td>${esc(i.cr?'Credit '+i.n:i.n)}${i.fl?` <span class="pill bad">${i.fl} rise${i.fl>1?'s':''}</span>`:''}</td><td class="num">${money(i.sub)}</td><td>${esc(s.by||(s.at?'':'before the app'))}${s.at?' · '+ddmm(s.at):''}</td><td>${esc(s.pc||'')}</td><td>${s.dl?ddmm(s.dl):'—'}</td></tr>`}).join('')+'</tbody></table></div>'}).join('')
+      return `<h3 class="mon">${mo?MON[+mo-1]+' '+y:m} <small class="note">${rows.length} · ${money(rows.reduce((a,i)=>a+(i.sub||0),0))}</small></h3><div class="scroll"><table class="aptab"><thead><tr><th class="ck"><input type="checkbox" data-mon="${esc(m)}" aria-label="Tick all in this month" ${rows.every(i=>apSel.has(i.id))?'checked':''}></th><th>Date</th><th>Type</th><th>Supplier</th><th>Invoice</th><th class="num">Ex GST</th><th>Approved by</th><th>Comment</th><th>Downloaded</th></tr></thead><tbody>`+
+      rows.map(i=>{const s=S(i);return `<tr class="go" data-id="${esc(i.id)}"><td class="ck"><input type="checkbox" data-pick="${esc(i.id)}" aria-label="Tick ${esc(i.s+' '+i.n)}" ${apSel.has(i.id)?'checked':''}></td><td class="num">${ddmm(i.d)}</td><td><span class="pill k${kind(i)}">${KN[kind(i)]}</span></td><td>${esc(i.s)}</td><td>${esc(i.cr?'Credit '+i.n:i.n)}${i.fl?` <span class="pill bad">${i.fl} rise${i.fl>1?'s':''}</span>`:''}${hasPdf(i)?'':' <span class="pill" style="background:var(--line)">No PDF</span>'}</td><td class="num">${money(i.sub)}</td><td>${esc(s.by||(s.at?'':'before the app'))}${s.at?' · '+ddmm(s.at):''}</td><td>${esc(s.pc||'')}</td><td>${s.dl?ddmm(s.dl):'—'}</td></tr>`}).join('')+'</tbody></table></div>'}).join('')
     :`<p class="empty">No approved invoices for ${esc(apJob)} yet.</p>`);
-  const go=(id,list)=>{const e=$(id);if(e)e.onclick=()=>makeZip(list,apJob,$('apN'),e)};go('apNew',nw);go('apAll',v);
+  const go=(id,list,lab)=>{const e=$(id);if(e)e.onclick=()=>makeZip(list,lab||apJob,$('apN'),e)};go('apNew',nw);go('apAll',v);go('apSel',selV,'ticked');go('apEvery',appr,'all jobs');
 }
 $('apTabs').onclick=e=>{const b=e.target.closest('[data-j]');if(b){apJob=b.dataset.j;drawApv()}};
-$('apBody').onclick=e=>{const tr=e.target.closest('tr.go');if(!tr)return;setRole('admin');fill();$('fJob').value=apJob;$('fSt').value='Approved';list();show(tr.dataset.id);window.scrollTo(0,0)};
+$('apBody').onclick=e=>{const c=e.target.closest('input[type=checkbox]');if(c){if(c.dataset.pick){c.checked?apSel.add(c.dataset.pick):apSel.delete(c.dataset.pick)}else if(c.dataset.mon){INV.filter(i=>S(i).s==='Approved'&&!arch(i)&&job(i)===apJob&&(i.d?i.d.slice(0,7):'No date')===c.dataset.mon).forEach(i=>c.checked?apSel.add(i.id):apSel.delete(i.id))}drawApv();return}if(e.target.closest('td.ck'))return;const tr=e.target.closest('tr.go');if(!tr)return;setRole('admin');fill();$('fJob').value=apJob;$('fSt').value='Approved';list();show(tr.dataset.id);window.scrollTo(0,0)};
 function drawPMs(){
   $('pms').innerHTML=PMS.map(n=>{const js=JOBS.filter(j=>j.pm===n).map(j=>j.no),w=live().filter(i=>jobPM(i)===n&&S(i).s==='Awaiting PM').length;
     return `<div class="jc"><div class="site" style="font-size:18px">${esc(n)}</div><label class="ad" style="display:flex;flex-direction:column;gap:4px">Email<input data-pmmail="${esc(n)}" type="email" value="${esc(pmMail(n))}" placeholder="name@oxfordgroup.com.au" style="min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)"></label><div class="ad">${js.length?'Jobs: '+esc(js.join(', ')):'No jobs yet'}</div><div class="nums">${w?`<span class="pill dn">${w} waiting for approval</span>`:''}</div>
@@ -1003,7 +1007,8 @@ async function shareInit(){
   [['inv','inv/'],['up','up/'],['pl','pl/'],['plrows','plrows/'],['sp','sp/']].forEach(([k,p])=>SDB.collection(k).onSnapshot(s=>onSnap(k,p,s),err(k)));
   setTimeout(()=>{if(!started)shareNote('Oxford Electrical Group · connecting to the shared data… (showing this computer\'s copy for now)')},10000);
 }
-async function shareFile(i,bytes){if(!ASSETS||!SHARED||i.pdfAsset)return;try{const r=await ASSETS.upload(new Blob([bytes],{type:'application/pdf'}),{type:'application/pdf'});i.pdfAsset=r.id;save()}catch(e){}}
+async function shareFile(i,bytes){if(!ASSETS||!SHARED||i.pdfAsset)return;let err;for(let t=0;t<3;t++){try{const r=await ASSETS.upload(new Blob([bytes],{type:'application/pdf'}),{type:'application/pdf'});i.pdfAsset=r.id;save();return}catch(e){err=e;await new Promise(r=>setTimeout(r,1500*(t+1)))}}
+  const l=$('log');if(l){const li=document.createElement('li');li.className='bad';li.textContent=`${i.s} ${i.n}: the PDF could not be saved to the shared database${err&&err.message?' ('+err.message+')':''}. Others will not see it and it will not be in the zip. Drop it again to retry.`;l.prepend(li)}}
 /* ---- GitHub version: Supabase logins, shared data and PDF storage (only when config.js sets OXF_CONFIG) ---- */
 const CFG=window.OXF_CONFIG||null;let SB=null;
 function supaDB(sb){
@@ -1049,6 +1054,7 @@ async function supaStart(){
   ({data:{session}}=await SB.auth.getSession());
   ME=(session.user.email||'').toLowerCase();const who=$('who');if(who){who.hidden=false;who.querySelector('span').textContent=session.user.email}
   SB.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT')location.reload()});
+  SB.storage.from('invoices').list('',{limit:1}).then(({error})=>{if(error){const b=document.createElement('p');b.className='stwarn';b.textContent='PDF storage is not working ('+error.message+'). New PDFs will not be shared or go in the zip. Tell Stephen.';document.querySelector('header').after(b)}}).catch(()=>{});
   const {data:packs,error}=await SB.from('docs').select('path,data').like('path','hist/%').order('path');if(error)throw error;
   const sup=packs.find(r=>r.path==='hist/suppliers'),inv=packs.filter(r=>/^hist\/c\d+$/.test(r.path)).sort((a,b)=>a.data.k-b.data.k).flatMap(r=>r.data.list);
   PACK=!!sup;return [inv,sup?sup.data.list:[]];
