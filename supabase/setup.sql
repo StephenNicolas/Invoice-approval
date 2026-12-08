@@ -41,3 +41,5 @@ drop policy if exists "staff read pdfs"   on storage.objects;
 drop policy if exists "staff upload pdfs" on storage.objects;
 create policy "staff read pdfs"   on storage.objects for select to authenticated using (bucket_id = 'invoices' and public.oxf_is_staff());
 create policy "staff upload pdfs" on storage.objects for insert to authenticated with check (bucket_id = 'invoices' and public.oxf_is_staff());
+drop policy if exists "staff delete pdfs" on storage.objects;
+create policy "staff delete pdfs" on storage.objects for delete to authenticated using (bucket_id = 'invoices' and public.oxf_is_staff());

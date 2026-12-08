@@ -355,7 +355,7 @@ function show(id,auto){
   const owa='https://outlook.office.com/mail/deeplink/compose?'+new URLSearchParams({to:supEmail(i),...(cc?{cc}:{}),subject:subj,body}).toString().replace(/\+/g,'%20');
   const mto=`mailto:${encodeURIComponent(supEmail(i))}?${cc?'cc='+encodeURIComponent(cc)+'&':''}subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
   const admin=`<div class="box"><h3>Admin notes</h3><textarea id="an" placeholder="e.g. Checked quantities against delivery docket">${esc(s.an||'')}</textarea>
-    <div class="btns">${s.s==='New'?`<button class="btn pri" id="toPM">Send to ${esc(jobPM(i)||'PM')} for approval</button>`:`<span class="note">Status: ${esc(s.s)}</span>`}<button class="btn" id="svA">Save note</button><button class="btn" id="arc">${arch(i)?'Bring back from archive':'Archive invoice'}</button></div></div>`;
+    <div class="btns">${s.s==='New'?`<button class="btn pri" id="toPM">Send to ${esc(jobPM(i)||'PM')} for approval</button>`:`<span class="note">Status: ${esc(s.s)}</span>`}<button class="btn" id="svA">Save note</button><button class="btn" id="arc">${arch(i)?'Bring back from archive':'Archive invoice'}</button>${i.up&&role==='admin'?'<button class="btn" id="delI">Delete invoice</button>':''}</div></div>`;
   const pm=`<div class="box"><h3>Admin notes</h3><p style="margin:0">${esc(s.an||'No notes from admin.')}</p></div>
     <div class="box"><h3>PM comments</h3><textarea id="pc" placeholder="Approval comments">${esc(s.pc||'')}</textarea>
     <div class="btns"><button class="btn go" id="ap">Approve</button><button class="btn no" id="rj">Reject</button><button class="btn" id="svP">Save comment</button></div><p class="note">Status: ${esc(s.s)}</p></div>
@@ -383,6 +383,7 @@ function show(id,auto){
   on('tP',()=>{tab='pdf';show(i.id)});on('tL',()=>{tab='lines';show(i.id)});
   on('svA',()=>{setS(i,{an:$('an').value});show(i.id)});
   on('arc',()=>{setS(i,{a:arch(i)?0:1});stats();list();show(i.id)});
+  on('delI',e=>{const t=e.target;if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Sure? Delete '+i.s+' '+i.n+' for everyone';t.classList.add('no');return}delInvs([i]);$('det').innerHTML='<p class="empty">Deleted. Pick an invoice on the left.</p>'});
   on('toPM',()=>{setS(i,{an:$('an').value,s:'Awaiting PM',sent:todayISO(),nA:0,nP:1});roles(false);stats();list();show(i.id)});
   on('svP',()=>{setS(i,{pc:$('pc').value});show(i.id)});
   on('ap',()=>{setS(i,{pc:$('pc').value,s:'Approved',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
@@ -718,10 +719,14 @@ function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localSto
     $('bkNo').onclick=()=>drawBackup();
     $('bkYes').onclick=()=>{try{Object.keys(backupData()).forEach(k=>localStorage.removeItem(k));Object.entries(j.data).forEach(([k,v])=>{if(k.startsWith('inv'))localStorage.setItem(k,v)});if(SHARED)localStorage.setItem('invPushOnLoad','1');location.reload()}catch(x){n.textContent='Could not load it: this browser would not store that much.'}}})};
 }
+function delInvs(v){const ids=new Set(v.map(i=>i.id)),files=v.map(i=>i.pdfAsset).filter(Boolean);
+  INV=INV.filter(i=>!ids.has(i.id));ids.forEach(id=>{delete st[id];delete BYTES[id];delete DOCS[id]});if(cur&&ids.has(cur.id))cur=null;save();
+  if(SB&&files.length)SB.storage.from('invoices').remove(files).catch(()=>{});roles(false);stats();fill();list();board();if(typeof drawJobs==='function'&&!$('home').hidden)drawJobs()}
 function drawFresh(){const b=$('fresh');if(!b)return;
   b.innerHTML=`<div class="jc"><div class="ad">${FRESH?`Starting fresh: only invoices you drop in are shown. The ${BUILTIN.length} earlier invoices stay hidden but still count as price history ("last time we paid" and "cheaper elsewhere"). The price list, jobs, managers and supplier details are kept.`:`Showing the ${BUILTIN.length} sample invoices.`}</div>
     <div class="btns">${FRESH&&!SB?'<button class="btn" id="frOff">Show the sample invoices again</button>':''}<button class="btn ${FRESH?'':'pri'}" id="frOn">${FRESH?'Clear my test invoices and start again':'Start fresh (keep the price list)'}</button></div><p class="note" id="frn"></p></div>`;
   $('frOn').onclick=e=>{const t=e.target;if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Sure? This clears statuses, notes and test invoices';t.classList.add('no');return}
+    const gone=INV.filter(i=>i.up&&i.pdfAsset).map(i=>i.pdfAsset);if(SB&&gone.length)SB.storage.from('invoices').remove(gone).catch(()=>{});
     try{['invSt','invNew','invArch'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('invFresh','1')}catch(x){}
     st={};ARCH='';FRESH=true;HIST=BUILTIN;INV=[];cur=null;save();pushSettings();applyPL();setSub();stats();fill();list();drawFresh();drawJobs();drawArch();$('det').innerHTML='';$('frn').textContent='Cleared. Go to Admin and drop invoices in to test.'};
   const off=$('frOff');if(off)off.onclick=()=>{try{localStorage.setItem('invFresh','0')}catch(x){}FRESH=false;INV=[...INV,...BUILTIN];HIST=[];pushSettings();applyPL();setSub();stats();fill();list();drawFresh();drawJobs()};
