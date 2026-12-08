@@ -76,6 +76,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
   <div id="pack" style="margin-bottom:28px"></div>
   <h2>Save your work</h2><p class="hnote">Everything you set up (price list, jobs, managers, suppliers, notes, approvals and test invoices) is kept in this browser. Save a backup file to keep a copy, or to move it to another computer.</p>
   <div class="jc" id="bk"></div>
+  <div id="reread"></div>
   <h2 style="margin-top:32px">Price list</h2><p class="hnote">The admin's price list of what each item should cost. Every invoice line with a matching part code is checked against it. Lines not on the list are checked against the last time you paid.</p>
   <div id="pl"></div>
   <h2 style="margin-top:32px">Download approved invoices</h2><p class="hnote">One zip file: a folder for each job, then each month, then each supplier, with every approved PDF stamped APPROVED, plus a spreadsheet list of them all.</p>
@@ -506,7 +507,7 @@ function flagAgainstHistory(rec){
   });
   delete rec.lines;rec.fl=rec.L.filter(l=>l[5]==='check').length;rec.dn=rec.L.filter(l=>l[5]==='down').length;return rec;
 }
-async function handle(files,target){
+async function handle(files,target,opts){const forced=opts&&opts.redo;
   const log=$('log');let lastId=null;
   for(const f of files){
     const li=document.createElement('li');li.textContent='Reading '+f.name+'…';log.prepend(li);
@@ -519,8 +520,8 @@ async function handle(files,target){
       if(r.unreadable){try{lay=await ocrText(doc,li,f.name);const r2=parse();if(!r2.unreadable){r=r2;ocr=1}}catch(e){console.warn('scan reading failed',e)}}
       if(!r.unreadable&&!r.supplier){const ns=newSupplier(lay.raw||lay.text);if(ns){r.supplier=ns.name;r.newSup=ns}}
       if(target&&(r.unreadable||(r.invoice_no===target.n))){BYTES[target.id]=bytes;DOCS[target.id]=doc;target.pdf=target.pdf||0;if(target.up)shareFile(target,bytes);li.textContent=`Opened ${f.name} on invoice ${target.n}.`;lastId=target.id;continue}
-      const dup=!r.unreadable&&INV.find(o=>sameNo(o.n,r.invoice_no)&&(!r.supplier||o.s===r.supplier||o.s==='Unknown supplier'));
-      const redo=dup&&dup.up&&(dup.s==='Unknown supplier'||!(dup.L||[]).length)?dup:null;
+      const dup=!forced&&!r.unreadable&&INV.find(o=>sameNo(o.n,r.invoice_no)&&(!r.supplier||o.s===r.supplier||o.s==='Unknown supplier'));
+      const redo=forced?(INV.includes(forced)?forced:null):dup&&dup.up&&(dup.s==='Unknown supplier'||!(dup.L||[]).length)?dup:null;
       if(dup&&!redo){BYTES[dup.id]=bytes;DOCS[dup.id]=doc;if(dup.up)shareFile(dup,bytes);li.innerHTML=`<span class="pill dup">double-up</span> <b>${esc(f.name)}</b> is ${esc(dup.s)} ${esc(dup.n)}, which is already in the list (${esc(S(dup).s.toLowerCase())}, job ${esc(job(dup))}). Not added again. Click to open it.`;li.style.cursor='pointer';li.onclick=()=>show(dup.id);lastId=dup.id;continue}
       const id=redo?redo.id:'u'+Date.now()+Math.floor(Math.random()*1e4);
       const rec=r.unreadable?{id,up:1,s:'Unknown supplier',n:f.name,d:null,j:'Needs Review',m:'none',sub:null,tot:null,e:'',cr:false,f:f.name,L:[],fl:0,dn:0,lines:[]}
@@ -564,7 +565,7 @@ function supEmail(i){const s=SUP.find(x=>x.name===i.s);return (s&&s.email)||i.e|
 function home(on){
   $('apv').hidden=true;$('dbv').hidden=true;
   $('home').hidden=!on;['stats','mainv'].forEach(k=>$(k).hidden=on);document.querySelector('.filters').hidden=on;
-  roles(on);if(on){drawPack();drawBackup();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
+  roles(on);if(on){drawPack();drawBackup();drawReread();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
 }
 function drawJobs(){
   const SO={Active:0,'DLP period':1,Finished:2},cards=JOBS.slice().sort((a,b)=>(SO[a.status]||0)-(SO[b.status]||0)||a.no.localeCompare(b.no)).map(j=>{
@@ -762,6 +763,17 @@ function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localSto
     $('bkNo').onclick=()=>drawBackup();
     $('bkYes').onclick=()=>{try{Object.keys(backupData()).forEach(k=>localStorage.removeItem(k));Object.entries(j.data).forEach(([k,v])=>{if(k.startsWith('inv'))localStorage.setItem(k,v)});if(SHARED)localStorage.setItem('invPushOnLoad','1');location.reload()}catch(x){n.textContent='Could not load it: this browser would not store that much.'}}})};
 }
+function drawReread(){const b=$('reread');if(!b)return;const up=INV.filter(i=>i.up),ok=up.filter(i=>hasPdf(i));
+  if(!up.length){b.innerHTML='';return}
+  b.innerHTML=`<h2 style="margin-top:32px">Read invoices again</h2><p class="hnote">Runs every uploaded invoice through the latest invoice reader. Statuses, approvals, notes, comments and jobs you changed are kept.</p>
+    <div class="jc"><div class="ad">${ok.length} of ${up.length} uploaded invoice${up.length===1?'':'s'} can be read again${ok.length<up.length?` (${up.length-ok.length} ${up.length-ok.length===1?'has':'have'} no PDF saved)`:''}.</div><div class="btns"><button class="btn pri" id="rrGo" ${ok.length?'':'disabled'}>Read all ${ok.length} again</button></div><p class="note" id="rrN" aria-live="polite"></p></div>`;
+  $('rrGo').onclick=async()=>{const btn=$('rrGo'),n=$('rrN');btn.disabled=true;let k=0,fixed=0,fail=0;
+    for(const i of INV.filter(i=>i.up&&hasPdf(i))){k++;n.textContent=`Reading ${k} of ${ok.length}: ${i.s} ${i.n}…`;
+      const before=JSON.stringify([i.s,i.n,i.sub,(i.L||[]).length]);
+      try{const bytes=await pdfBytes(i);await handle([new File([bytes],i.f||(i.n+'.pdf'),{type:'application/pdf'})],null,{redo:i});
+        const now=INV.find(x=>x.id===i.id);if(now&&JSON.stringify([now.s,now.n,now.sub,(now.L||[]).length])!==before)fixed++}catch(e){fail++}}
+    save();stats();fill();list();drawJobs();drawSups();btn.disabled=false;
+    n.textContent=`Done: read ${k} invoice${k===1?'':'s'} again. ${fixed} changed${fail?`, ${fail} could not be read`:''}. Any new suppliers were added to the suppliers list.`}}
 function delInvs(v){const ids=new Set(v.map(i=>i.id)),files=v.map(i=>i.pdfAsset).filter(Boolean);
   INV=INV.filter(i=>!ids.has(i.id));ids.forEach(id=>{delete st[id];delete BYTES[id];delete DOCS[id]});if(cur&&ids.has(cur.id))cur=null;save();
   if(SB&&files.length)SB.storage.from('invoices').remove(files).catch(()=>{});roles(false);stats();fill();list();board();if(typeof drawJobs==='function'&&!$('home').hidden)drawJobs()}
