@@ -29,7 +29,8 @@
   }
   function findInvNo(t, fname) {
     const pats = [/Tax Invoice No:\s*(\S+)/, /Invoice #\s+(\S+)/, /Invoice No:?\s+(\S+)/, /Tax Invoice (INV-\S+)/, /TAX INVOICE\s+(\d{5,})/,
-      /\bINVOICE\s{2,}(\d+)/, /Invoice Number\s*\n.*?([A-Z]{1,4}-?\d{3,})/, /Credit Note Number[\s\S]{0,200}?(CN-\d+)/, /Invoice\s*(?:No|Number)[.:]?\s*\n?\s*(\S+)/];
+      /\bINVOICE\s{2,}(\d+)/, /Invoice Number\s*\n.*?([A-Z]{1,4}-?\d{3,})/, /Credit Note Number[\s\S]{0,200}?(CN-\d+)/, /Invoice\s*(?:No|Number)[.:]?\s*\n?\s*(\S+)/, /invoice[^\n]{0,24}?\b([A-Z]{1,5}-?\d{3,})\b/i];
+    t = t.replace(/[ \t]{2,}/g, m => m.length > 4 ? m : ' ');
     for (const p of pats) { const m = t.match(p); if (m && /\d/.test(m[1])) return m[1].replace(/:+$/, ''); }
     const m = (fname || '').match(/(\d{4,})/);
     return m ? m[1] : (fname || 'unknown');
@@ -96,9 +97,9 @@
   }
 
   function findSupplier(t, suppliers) {
-    const low = t.toLowerCase();
+    const t1 = t.replace(/[ \t]+/g, ' '), low = t1.toLowerCase();
     for (const s of suppliers) if (s.keys.some(k => low.includes(k))) return s.name;
-    const abns = [...t.matchAll(/A\.?\s?B\.?\s?N\.?[:\s#-]*((?:\d\s?){11})/g)].map(m => m[1].replace(/\D/g, '')).filter(a => a !== '93158954600');
+    const abns = [...t1.matchAll(/A\.?\s?B\.?\s?N\.?[:\s#-]*((?:\d\s?){11})/g)].map(m => m[1].replace(/\D/g, '')).filter(a => a !== '93158954600');
     for (const a of abns) { const s = suppliers.find(s => s.abn === a); if (s) return s.name; }
     return null;
   }
@@ -125,13 +126,14 @@
 
   /* Rebuild column layout from PDF text pieces (pdf.js items: str, x, y, w), one page at a time.
      Returns {text, rows} where rows[k] lists the pieces on text line k, so a line can be found on the page again. */
-  function layout(pages) {
+  function layout(pages, tol) {
+    tol = tol || 2.5;
     const out = [], rows = [];
     pages.forEach((items, pi) => {
       const its = items.filter(i => i.str && i.str.trim()).sort((a, b) => b.y - a.y || a.x - b.x);
       const lines = [];
       for (const it of its) {
-        const L = lines.find(l => Math.abs(l.y - it.y) < 2.5);
+        const L = lines.find(l => Math.abs(l.y - it.y) < tol);
         if (L) L.items.push(it); else lines.push({ y: it.y, items: [it] });
       }
       lines.sort((a, b) => b.y - a.y);
