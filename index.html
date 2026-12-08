@@ -110,6 +110,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .mon{font:600 18px "Space Grotesk",sans-serif;margin:22px 0 6px}
 .dbt input{min-height:36px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg);font-size:15px;width:100%;min-width:90px}.dbt td.num input{text-align:right;width:110px}.dbt tr.chg td{background:var(--new)}
 .rep{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}.rep>span:first-child{flex:1 1 280px}
+.pill.dup{background:#d1242f;color:#fff}.warn.dupw{background:light-dark(#fde2e2,#3b1416);color:light-dark(#8a1219,#ffc9cc);border-left:5px solid #d1242f}
 .stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
 .aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
 .aptab tr.go{cursor:pointer}.aptab tr.go:hover td{background:var(--zone)}
@@ -327,7 +328,7 @@ function list(){
     return `<details class="job" open><summary><h2>${esc(j)}${jobNew(j)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j)} new</span>`:''}</h2><small>${all.length} inv · ${money(tot)}${fl?` · ${fl} rise${fl>1?'s':''}`:''}</small></summary>`+
       KO.filter(k=>by[j][k]).map(k=>{const T=by[j][k],tv=Object.values(T).flat();return `<div class="kh k${k}">${KN[k]}<small>${tv.length} · ${money(tv.reduce((a,i)=>a+(i.sub||0),0))}</small></div>`+Object.keys(T).sort().map(s=>{const v=T[s],t=v.reduce((a,i)=>a+(i.sub||0),0),f=v.reduce((a,i)=>a+i.fl,0);
         return `<details class="sup" open><summary>${esc(s)}<small>${v.length} · ${money(t)}${f?` <span class="pill bad">${f}</span>`:''}</small></summary>`+
-        v.map(i=>`<button class="inv" data-id="${esc(i.id)}" ${cur&&cur.id===i.id?'aria-current="true"':''}><span class="dot ${S(i).s.split(' ')[0]}" title="${esc(S(i).s)}"></span><span>${esc(i.cr?'Credit '+i.n:i.n)}${i.up?' <span class="pill dn">just added</span>':''}${arch(i)?' <span class="pill" style="background:var(--line)">archived</span>':''}</span><span class="num">${money(i.sub)}</span><span class="sub">${ddmm(i.d)} · <span class="pill st-${S(i).s.split(' ')[0]}">${esc(S(i).s==="Awaiting PM"&&jobPM(i)?"Waiting for "+jobPM(i).split(" ")[0]:S(i).s)}</span>${(role==='admin'&&S(i).nA)||(role==='pm'&&S(i).nP&&S(i).s==='Awaiting PM')?' <span class="pill bad">new</span>':''}${i.fl?` · <span class="pill bad">${i.fl} price rise${i.fl>1?'s':''}</span>`:''}${i.dn?` · <span class="pill dn">${i.dn} cheaper</span>`:''}</span></button>`).join('')+'</details>'}).join('')}).join('')+'</details>';
+        v.map(i=>`<button class="inv" data-id="${esc(i.id)}" ${cur&&cur.id===i.id?'aria-current="true"':''}><span class="dot ${S(i).s.split(' ')[0]}" title="${esc(S(i).s)}"></span><span>${esc(i.cr?'Credit '+i.n:i.n)}${i.up?' <span class="pill dn">just added</span>':''}${dupOf(i)?` <span class="pill dup" title="${esc(dupOf(i).why)}">${dupOf(i).exact?'double-up':'double-up?'}</span>`:''}${arch(i)?' <span class="pill" style="background:var(--line)">archived</span>':''}</span><span class="num">${money(i.sub)}</span><span class="sub">${ddmm(i.d)} · <span class="pill st-${S(i).s.split(' ')[0]}">${esc(S(i).s==="Awaiting PM"&&jobPM(i)?"Waiting for "+jobPM(i).split(" ")[0]:S(i).s)}</span>${(role==='admin'&&S(i).nA)||(role==='pm'&&S(i).nP&&S(i).s==='Awaiting PM')?' <span class="pill bad">new</span>':''}${i.fl?` · <span class="pill bad">${i.fl} price rise${i.fl>1?'s':''}</span>`:''}${i.dn?` · <span class="pill dn">${i.dn} cheaper</span>`:''}</span></button>`).join('')+'</details>'}).join('')}).join('')+'</details>';
   }).join('');
 }
 function email(i){
@@ -371,6 +372,7 @@ function show(id,auto){
   $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?'Credit note':'Invoice'} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(i.sub)}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span></div></div>
     <div class="meta"><span>Job ${jobSel} <span>(${match})</span></span><span>File <b>${esc(i.f)}</b></span><span>Type ${role==='admin'?`<select id="setKind" aria-label="Invoice type">${KO.map(k=>`<option value="${k}" ${k===kind(i)?'selected':''}>${KN[k]}</option>`).join('')}</select>`:`<span class="pill k${kind(i)}">${KN[kind(i)]}</span>`}</span><span>Status <b>${esc(s.s)}</b></span></div>
     ${i.wf?`<p class="warn">This invoice was saved in the "${esc(i.wf)}" folder, but it is from ${esc(i.s)}. It is filed under ${esc(i.s)} here.</p>`:''}
+    ${dupOf(i)?`<p class="warn dupw"><b>${dupOf(i).exact?'Double-up':'Possible double-up'}:</b> ${esc(dupOf(i).why)} Check before approving.${dupOf(i).o.id&&INV.some(x=>x.id===dupOf(i).o.id)?` <button class="btn" data-goto="${esc(dupOf(i).o.id)}" style="min-height:32px;margin-left:6px">Open the other one</button>`:''}</p>`:''}
     ${i.sv>0?`<p class="warn" style="background:light-dark(#efe3fb,#2b1840);color:light-dark(#5b1d91,#e2c6ff)">Could have saved <b>${money(i.sv)}</b> on this invoice: ${i.L.filter(l=>l[13]).length} item${i.L.filter(l=>l[13]).length>1?'s are':' is'} cheaper at another supplier. See the purple notes. This is for you only and never goes to the supplier.</p>`:''}
     <div class="tools">${hasPdf&&DL?`<button class="btn" id="dl">${i.fl?'Download PDF for supplier (price rises marked)':'Download PDF'}</button>`:''}${mail?`<button class="btn red" id="goMail">Email supplier about ${i.fl} price rise${i.fl>1?'s':''}</button>`:''}</div><p class="note" id="dln"></p>
     ${i.L.length?'<div class="legend"><span class="pill ok">Same price as last time</span>'+(PL?'<span class="pill bad">Above price list, or up 5%+ on last time</span>':'<span class="pill bad">Price up more than 5%</span>')+'<span class="pill dn">Price down more than 5%</span><span class="pill new">New item (never bought before)</span></div>':''}
@@ -383,6 +385,7 @@ function show(id,auto){
   on('tP',()=>{tab='pdf';show(i.id)});on('tL',()=>{tab='lines';show(i.id)});
   on('svA',()=>{setS(i,{an:$('an').value});show(i.id)});
   on('arc',()=>{setS(i,{a:arch(i)?0:1});stats();list();show(i.id)});
+  {const g=document.querySelector('#det [data-goto]');if(g)g.onclick=()=>show(g.dataset.goto)}
   on('delI',e=>{const t=e.target;if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Sure? Delete '+i.s+' '+i.n+' for everyone';t.classList.add('no');return}delInvs([i]);$('det').innerHTML='<p class="empty">Deleted. Pick an invoice on the left.</p>'});
   on('toPM',()=>{setS(i,{an:$('an').value,s:'Awaiting PM',sent:todayISO(),nA:0,nP:1});roles(false);stats();list();show(i.id)});
   on('svP',()=>{setS(i,{pc:$('pc').value});show(i.id)});
@@ -483,13 +486,13 @@ async function handle(files,target){
       const bytes=new Uint8Array(await f.arrayBuffer()),doc=await pdfjs.getDocument({data:bytes.slice(0),useSystemFonts:true}).promise,lay=await textOf(doc);
       const r=InvParser.parseInvoice(lay.text,f.name.replace(/\.pdf$/i,''),SUP,Object.fromEntries(JOBS.map(j=>[j.no,(j.words||'').toLowerCase().split(',').map(w=>w.trim()).filter(Boolean)])));
       if(target&&(r.unreadable||(r.invoice_no===target.n))){BYTES[target.id]=bytes;DOCS[target.id]=doc;target.pdf=target.pdf||0;if(target.up)shareFile(target,bytes);li.textContent=`Opened ${f.name} on invoice ${target.n}.`;lastId=target.id;continue}
-      const dup=!r.unreadable&&INV.find(o=>o.n===r.invoice_no&&(!r.supplier||o.s===r.supplier));
-      if(dup){BYTES[dup.id]=bytes;DOCS[dup.id]=doc;if(dup.up)shareFile(dup,bytes);li.textContent=`${f.name}: already in the list (${dup.s} ${dup.n}). Opened it with the PDF.`;li.onclick=()=>show(dup.id);lastId=dup.id;continue}
+      const dup=!r.unreadable&&INV.find(o=>nNo(o.n)===nNo(r.invoice_no)&&(!r.supplier||o.s===r.supplier));
+      if(dup){BYTES[dup.id]=bytes;DOCS[dup.id]=doc;if(dup.up)shareFile(dup,bytes);li.innerHTML=`<span class="pill dup">double-up</span> <b>${esc(f.name)}</b> is ${esc(dup.s)} ${esc(dup.n)}, which is already in the list (${esc(S(dup).s.toLowerCase())}, job ${esc(job(dup))}). Not added again. Click to open it.`;li.style.cursor='pointer';li.onclick=()=>show(dup.id);lastId=dup.id;continue}
       const id='u'+Date.now()+Math.floor(Math.random()*1e4);
       const rec=r.unreadable?{id,up:1,s:'Unknown supplier',n:f.name,d:null,j:'Needs Review',m:'none',sub:null,tot:null,e:'',cr:false,f:f.name,L:[],fl:0,dn:0,lines:[]}
         :{id,up:1,s:r.supplier||'Unknown supplier',n:r.invoice_no,d:r.date,j:r.job,m:r.job_match,sub:r.subtotal??r.lines.reduce((a,l)=>a+l.line_total,0),tot:r.total,e:r.email||(INV.find(o=>o.s===r.supplier&&o.e)||{}).e||'',cr:r.is_credit,f:f.name,lines:r.lines};
       rec.kg=(/\bhours?\b|timesheet|labour|day rate|week ending|electrician/i.test(lay.text)&&(rec.lines||[]).filter(l=>l.code).length<2)?'L':/\bhire\b|rental|installation|consult/i.test(lay.text)&&!(rec.lines||[]).some(l=>l.code)?'O':'M';flagAgainstHistory(rec);rec.L0=rec.L.map(l=>l.slice());INV.unshift(rec);applyPL();shareFile(rec,bytes);BYTES[id]=bytes;DOCS[id]=doc;lastId=id;
-      li.innerHTML=r.unreadable?`<b>${esc(f.name)}</b>: no text in it (a scan?). Put under Needs Review.`:`<b>${esc(rec.s)} ${esc(rec.n)}</b> filed under <b>${esc(rec.j)}</b> · ${rec.L.length} lines${rec.fl?` · <span class="pill bad">${rec.fl} price rise${rec.fl>1?'s':''}</span>`:''}${rec.dn?` · <span class="pill dn">${rec.dn} cheaper</span>`:''}${rec.s==='Unknown supplier'?' · supplier not recognised':''}`;
+      li.innerHTML=r.unreadable?`<b>${esc(f.name)}</b>: no text in it (a scan?). Put under Needs Review.`:`<b>${esc(rec.s)} ${esc(rec.n)}</b> filed under <b>${esc(rec.j)}</b> · ${rec.L.length} lines${rec.fl?` · <span class="pill bad">${rec.fl} price rise${rec.fl>1?'s':''}</span>`:''}${rec.dn?` · <span class="pill dn">${rec.dn} cheaper</span>`:''}${rec.s==='Unknown supplier'?' · supplier not recognised':''}${!r.unreadable&&dupOf(rec)?` · <span class="pill dup">${dupOf(rec).exact?'double-up':'double-up?'}</span> ${esc(dupOf(rec).why)}`:''}`;
       li.onclick=()=>show(id);
     }catch(e){li.className='err';li.textContent=`${f.name}: couldn't read it (${e.message||'error'}).`}
   }
@@ -503,6 +506,11 @@ function dz(el,cb){
 dz($('drop'),f=>handle(f));$('file').onchange=e=>{handle([...e.target.files]);e.target.value=''};
 const jobPM=i=>(JOBS.find(j=>j.no===job(i))||{}).pm||'';
 let ME='';const isMe=n=>!SB||!pmMail(n)||ME===pmMail(n).toLowerCase();
+const nNo=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^0+/,'');
+function dupOf(i){if(!i||!i.up)return null;const ds=x=>x?Date.parse(x):NaN,os=[...INV,...HIST].filter(o=>o.id!==i.id&&o.s===i.s&&!!o.cr===!!i.cr);
+  const where=o=>`${o.s} ${o.n}${o.d?' dated '+ddmm(o.d):''}${INV.includes(o)?` (${S(o).s.toLowerCase()}${o.j?', job '+job(o):''})`:' (already in your invoice history, so probably paid)'}`;
+  let o=os.find(o=>nNo(o.n)===nNo(i.n));if(o)return {exact:1,o,why:`Same invoice number as ${where(o)}.`};
+  o=i.sub?os.find(o=>Math.abs((o.sub||0)-i.sub)<0.01&&Math.abs(ds(o.d)-ds(i.d))<=21*864e5):null;if(o)return {exact:0,o,why:`Same supplier and same total (${money(i.sub)}) within 3 weeks of ${where(o)}.`};return null}
 const newJ=i=>!!i.up&&!arch(i)&&!(st[i.id]&&st[i.id].ps)&&S(i).s!=='Approved'&&S(i).s!=='Rejected';
 const jobNew=no=>INV.filter(i=>job(i)===no&&newJ(i)).length;
 const pmNew=n=>INV.filter(i=>!arch(i)&&jobPM(i)===n&&((S(i).s==='Awaiting PM'&&S(i).nP)||newJ(i))).length;
