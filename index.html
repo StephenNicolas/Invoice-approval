@@ -353,7 +353,7 @@ function show(id,auto){
   const match={reference:'job number on invoice','site address':'matched by site address',none:'no job number found',manual:'set by admin'}[S(i).j?'manual':i.m];
   const mail=email(i),hasPdf=i.pdf||BYTES[i.id]||i.pdfAsset;
   const subj=`Price query: Invoice ${i.n}, Job ${job(i)}`,body=mail.split('\n').slice(3).join('\n');
-  const cc=pmMail(sender(i));
+  const cc=ccList(i).join(',');
   const owa='https://outlook.office.com/mail/deeplink/compose?'+new URLSearchParams({to:supEmail(i),...(cc?{cc}:{}),subject:subj,body}).toString().replace(/\+/g,'%20');
   const mto=`mailto:${encodeURIComponent(supEmail(i))}?${cc?'cc='+encodeURIComponent(cc)+'&':''}subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
   const admin=`<div class="box"><h3>Admin notes</h3><textarea id="an" placeholder="e.g. Checked quantities against delivery docket">${esc(s.an||'')}</textarea>
@@ -361,14 +361,13 @@ function show(id,auto){
   const pm=`<div class="box"><h3>Admin notes</h3><p style="margin:0">${esc(s.an||'No notes from admin.')}</p></div>
     <div class="box"><h3>PM comments</h3><textarea id="pc" placeholder="Approval comments">${esc(s.pc||'')}</textarea>
     <div class="btns"><button class="btn go" id="ap">Approve</button><button class="btn no" id="rj">Reject</button><button class="btn" id="svP">Save comment</button></div><p class="note">Status: ${esc(s.s)}</p></div>
-    ${mail?`<div class="box" id="mailbox"><h3>Email the supplier</h3><p class="to">To: <b>${esc(supEmail(i)||'no address yet: add it on the Home page under Suppliers')}</b>${cc?`<br>Cc: <b>${esc(cc)}</b> (${esc(sender(i))}, so you have a copy)`:''}</p><pre class="mail">${esc(body)}</pre>
+    ${mail?`<div class="box" id="mailbox"><h3>Email the supplier</h3><p class="to">To: <b>${esc(supEmail(i)||'no address yet: add it on the Home page under Suppliers')}</b>${cc?`<br>Cc: <b>${esc(ccList(i).join(', '))}</b>`:''}</p><pre class="mail">${esc(body)}</pre>
       <ol class="steps">
-        ${hasPdf&&DL?'<li><span>Download the invoice with the price rise marked in red.</span><button class="btn pri" id="dl2">1. Download PDF for supplier</button></li>':(hasPdf?'<li><span>Downloading is not available in this window. Open the app in your web browser on a computer, or attach the original invoice from your files.</span></li>':'<li><span>The PDF for this invoice is not in the app. Attach the original from your files.</span></li>')}
-        <li><span>Open the email in Outlook. Address, copy, subject and wording are filled in.</span><a class="btn pri" href="${esc(mto)}">2. Open in Outlook</a></li>
-        <li><span>Drag the PDF from your Downloads into the email (or click Attach File in Outlook and pick it). Then press Ctrl + End, add your signature, and Send.</span></li>
+        ${hasPdf&&DL?`<li><span>Make the email with the marked-up invoice <b>already attached</b>. It downloads as an email file.</span><button class="btn pri" id="eml">1. Make email with PDF attached</button></li>
+        <li><span>Open the downloaded email file (click it in your browser's downloads). It opens in Outlook as a new email with the PDF attached. Press Ctrl + End, add your signature, and Send.</span></li>`:(hasPdf?'<li><span>Downloading is not available in this window. Open the app in your web browser on a computer.</span></li>':'<li><span>The PDF for this invoice is not in the app, so it cannot be attached. Open the email below and attach the original from your files.</span></li>')}
       </ol>
-      <div class="btns"><a class="btn" href="${esc(owa)}" target="_blank" rel="noopener">Outlook on the web</a><button class="btn" id="cp">Copy email</button></div>
-      <p class="note" id="mn">The invoice itself is never changed. Attaching the file automatically needs the full program linked to your Office 365.</p></div>`:''}`;
+      <div class="btns">${hasPdf&&DL?'<button class="btn" id="dl2">Download PDF only</button>':''}<a class="btn" href="${esc(mto)}">Open in Outlook without the PDF</a><a class="btn" href="${esc(owa)}" target="_blank" rel="noopener">Outlook on the web</a><button class="btn" id="cp">Copy email</button></div>
+      <p class="note" id="mn">The invoice itself is never changed. If the email file opens in the wrong program, right-click it, choose Open with, then Outlook, and tick "Always".</p></div>`:''}`;
   const jobSel=role==='admin'?`<select id="setJob" aria-label="Change job">${[...new Set([...JOBS.map(j=>j.no),job(i)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b)).map(j=>`<option ${j===job(i)?'selected':''}>${esc(j)}</option>`).join('')}</select>`:`<b>${esc(job(i))}</b>`;
   $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?'Credit note':'Invoice'} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(i.sub)}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span></div></div>
     <div class="meta"><span>Job ${jobSel} <span>(${match})</span></span><span>File <b>${esc(i.f)}</b></span><span>Type ${role==='admin'?`<select id="setKind" aria-label="Invoice type">${KO.map(k=>`<option value="${k}" ${k===kind(i)?'selected':''}>${KN[k]}</option>`).join('')}</select>`:`<span class="pill k${kind(i)}">${KN[kind(i)]}</span>`}</span><span>Status <b>${esc(s.s)}</b></span></div>
@@ -393,7 +392,7 @@ function show(id,auto){
   on('ap',()=>{setS(i,{pc:$('pc').value,s:'Approved',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
   on('rj',()=>{setS(i,{pc:$('pc').value,s:'Rejected',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
   on('cp',async()=>{try{await navigator.clipboard.writeText(`To: ${supEmail(i)}${cc?'\nCc: '+cc:''}\nSubject: ${subj}\n\n${body}`);$('mn').textContent='Copied. Paste it into a new Outlook email.'}catch(e){$('mn').textContent='Copy was blocked here; select the text above instead.'}});
-  on('dl',()=>download(i,'dln'));on('dl2',()=>download(i,'mn'));
+  on('dl',()=>download(i,'dln'));on('dl2',()=>download(i,'mn'));on('eml',()=>draftEml(i,'mn'));
   on('goMail',()=>{wantMail=true;if(role!=='pm')setRole('pm',jobPM(i)||'');toMail()});
   const sj=$('setJob');if(sj)sj.onchange=()=>{setS(i,{j:sj.value});fill();stats();list();show(i.id)};
   const sk=$('setKind');if(sk)sk.onchange=()=>{setS(i,{k:sk.value});list();show(i.id)};
@@ -448,7 +447,7 @@ async function locate(i){
   return {doc,pos};
 }
 async function pdfBytes(i){if(BYTES[i.id])return BYTES[i.id].slice(0);if(SB&&i.pdfAsset)return supaPdf(i.pdfAsset);const r=await fetch(i.pdfAsset&&!i.pdf?'/_blob/'+i.pdfAsset:'pdf/'+i.id+'.pdf');if(!r.ok)throw new Error('pdf');return new Uint8Array(await r.arrayBuffer())}
-async function download(i,noteId){
+async function download(i,noteId,opts){
   const n=$(noteId),say=t=>{if(n)n.textContent=t};
   try{
     if(!DL)throw {code:'unavailable'};if(!window.PDFLib||!window.MarkPdf)throw {code:'lib'};
@@ -461,9 +460,28 @@ async function download(i,noteId){
     const stamp=i.fl?`Price query from Oxford Electrical, ${ddmm(today)}. Job ${job(i)}. Please check the ${i.fl===1?'price':i.fl+' prices'} marked in red.`:'';
     const out=await MarkPdf.build(window.PDFLib,await pdfBytes(i),marks,stamp);
     const name=`${i.s} ${i.n} checked.pdf`.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ');
+    if(opts&&opts.bytes)return {out,name};
     await DL.save({filename:name,data:new Blob([out])});say('Saved '+name+'.');
   }catch(e){say({declined:'Download cancelled.',rate_limited:'Another download is waiting. Try again in a moment.',host_unavailable:'This app cannot save files. Open the page in a browser or on a computer.',lib:'The PDF tools did not load. Refresh and try again.'}[e&&e.code]||'Could not make the PDF here.')}
 }
+const CC_ALWAYS=['admin@oxfordgroup.com.au','jo@oxfordgroup.com.au'];
+function ccList(i){const out=[],seen=new Set();for(const e of [pmMail(sender(i)),...CC_ALWAYS]){const k=(e||'').trim().toLowerCase();if(k&&!seen.has(k)&&k!==(supEmail(i)||'').toLowerCase()){seen.add(k);out.push(e.trim())}}return out}
+function b64(u8){let s='';for(let k=0;k<u8.length;k+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(k,k+0x8000));return btoa(s)}
+const b64s=t=>b64(new TextEncoder().encode(t)),hdr=t=>/^[\x20-\x7e]*$/.test(t)?t:`=?UTF-8?B?${b64s(t)}?=`,wrap=t=>t.replace(/.{1,76}/g,'$&\r\n');
+async function draftEml(i,noteId){const n=$(noteId),say=t=>{if(n)n.textContent=t};
+  try{say('Making the email with the marked-up invoice attached…');
+    const pdf=await download(i,noteId,{bytes:true});if(!pdf||!pdf.out)return;
+    const body=email(i).split('\n').slice(3).join('\n'),subj=`Price query: Invoice ${i.n}, Job ${job(i)}`;
+    const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${body.split(/\n\n+/).map(p=>`<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('')}</body></html>`;
+    const B='----=_Oxford_'+Date.now().toString(36);
+    const eml=[`To: ${supEmail(i)||''}`,`Cc: ${ccList(i).join(', ')}`,`Subject: ${hdr(subj)}`,'X-Unsent: 1','MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${B}"`,'',
+      `--${B}`,'Content-Type: text/html; charset="utf-8"','Content-Transfer-Encoding: base64','',wrap(b64s(html)),
+      `--${B}`,`Content-Type: application/pdf; name="${hdr(pdf.name)}"`,`Content-Disposition: attachment; filename="${hdr(pdf.name)}"`,'Content-Transfer-Encoding: base64','',wrap(b64(new Uint8Array(pdf.out))),
+      `--${B}--`,''].join('\r\n');
+    const fname=`Price query ${i.s} ${i.n}.eml`.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ');
+    await DL.save({filename:fname,data:new Blob([eml],{type:'message/rfc822'})});
+    say(`Saved ${fname}. Open it from your downloads: it opens in Outlook as a new email with the PDF attached.`);
+  }catch(e){say({declined:'Download cancelled.',rate_limited:'Another download is waiting. Try again in a moment.'}[e&&e.code]||'Could not make the email here.')}}
 let wantMail=false;
 function toMail(){const b=$('mailbox');if(!b)return;b.scrollIntoView({block:'center'});b.classList.add('hl');setTimeout(()=>b.classList.remove('hl'),1600)}
 async function markup(i){
