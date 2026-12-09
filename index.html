@@ -130,7 +130,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 <div class="filters">
   <select id="fJob" aria-label="Job"></select>
   <select id="fSup" aria-label="Supplier"></select>
-  <select id="fType" aria-label="Type"><option value="">All types</option><option value="M">Materials</option><option value="L">Labour</option><option value="O">Hire &amp; services</option></select>
+  <select id="fType" aria-label="Type"><option value="">All types</option><option value="M">Materials</option><option value="L">Labour</option><option value="O">Hire &amp; services</option><option value="C">Credits &amp; adjustments</option></select>
   <select id="fSt" aria-label="Status"><option value="">Every status</option><option>New</option><option>Awaiting PM</option><option>Approved</option><option>Rejected</option></select>
   <label class="chk"><input type="checkbox" id="fFlag"> Price rises only</label>
   <label class="chk"><input type="checkbox" id="fAlt"> Cheaper elsewhere</label>
@@ -161,8 +161,8 @@ summary::-webkit-details-marker{display:none}
 .pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap}
 .pill.bad{background:var(--bad);color:var(--badI)}.pill.new{background:var(--new);color:var(--newI)}.pill.ok{background:var(--ok);color:var(--okI)}.pill.dn{background:var(--dn);color:var(--dnI)}.pill.alt{background:light-dark(#efe3fb,#2b1840);color:light-dark(#6a22a8,#d6b0ff)}
 .empty{padding:24px 16px;color:var(--mute)}
-.kh{display:flex;justify-content:space-between;gap:8px;padding:6px 16px;font:600 13px Inter,sans-serif;letter-spacing:.02em;border-bottom:1px solid var(--line)}.kh small{font-weight:400;color:var(--mute)}.kM{background:var(--dn);color:var(--dnI)}.kL{background:var(--new);color:var(--newI)}.kO{background:var(--ok);color:var(--okI)}
-.pill.kM{background:var(--dn);color:var(--dnI)}.pill.kL{background:var(--new);color:var(--newI)}.pill.kO{background:var(--ok);color:var(--okI)}
+.kh{display:flex;justify-content:space-between;gap:8px;padding:6px 16px;font:600 13px Inter,sans-serif;letter-spacing:.02em;border-bottom:1px solid var(--line)}.kh small{font-weight:400;color:var(--mute)}.kM{background:var(--dn);color:var(--dnI)}.kL{background:var(--new);color:var(--newI)}.kO{background:var(--ok);color:var(--okI)}.kC{background:light-dark(#efe3fb,#2b1840);color:light-dark(#5b2a86,#e3c8ff)}
+.pill.kM{background:var(--dn);color:var(--dnI)}.pill.kL{background:var(--new);color:var(--newI)}.pill.kO{background:var(--ok);color:var(--okI)}.kC{background:light-dark(#efe3fb,#2b1840);color:light-dark(#5b2a86,#e3c8ff)}
 #board{margin:0 12px 12px;display:grid;gap:8px}
 .bd{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);cursor:pointer;font-size:14px;min-height:44px}
 .bd b{font:600 20px "Space Grotesk",sans-serif;margin-right:6px}.bd small{display:block;color:var(--mute);margin-top:2px}
@@ -282,7 +282,8 @@ const S=i=>st[i.id]||(!i.up&&i.d&&i.d<'2026-11-01'?{s:'Approved'}:{s:'New'});
 const setS=(i,patch)=>{st[i.id]={...S(i),...patch};save()};
 let JREN={};try{JREN=JSON.parse(localStorage.getItem('invJobRen')||'{}')}catch(e){}
 const job=i=>S(i).j||JREN[i.j]||i.j;
-const KN={M:'Materials',L:'Labour',O:'Hire & services'},KO=['M','L','O'];
+const KN={M:'Materials',L:'Labour',O:'Hire & services',C:'Credits & adjustments'},KO=['M','L','O'],KG=['M','L','O','C'];
+const grpK=i=>i.cr?'C':kind(i),amt=i=>i.cr?-Math.abs(i.sub||0):(i.sub||0);
 const kind=i=>S(i).k||((typeof SUP!=='undefined'&&SUP.find(x=>x.name===i.s))||{}).cat||i.kg||'M';
 let ARCH='';try{ARCH=localStorage.getItem('invArch')||''}catch(e){}
 const arch=i=>{const a=S(i).a;return a!=null?!!a:!!(ARCH&&i.d&&i.d<ARCH)};
@@ -304,7 +305,7 @@ function fill(){
 function filtered(){
   const j=$('fJob').value,s=$('fSup').value,t=$('fSt').value,f=$('fFlag').checked,sa=$('fArch').checked,q=$('fQ').value.trim().toLowerCase();
   const mine=role==='pm'&&pmName,ty=$('fType').value;
-  return INV.filter(i=>(!ty||kind(i)===ty)&&(sa||!arch(i))&&(!mine||jobPM(i)===pmName)&&(!j||job(i)===j)&&(!s||i.s===s)&&(!t||S(i).s===t)&&(!f||i.fl)&&(!$('fAlt').checked||i.sv>0)&&(!q||(i.n+' '+i.L.map(l=>l[0]+' '+l[1]).join(' ')).toLowerCase().includes(q)));
+  return INV.filter(i=>(!ty||(ty==='C'?!!i.cr:!i.cr&&kind(i)===ty))&&(sa||!arch(i))&&(!mine||jobPM(i)===pmName)&&(!j||job(i)===j)&&(!s||i.s===s)&&(!t||S(i).s===t)&&(!f||i.fl)&&(!$('fAlt').checked||i.sv>0)&&(!q||(i.n+' '+i.L.map(l=>l[0]+' '+l[1]).join(' ')).toLowerCase().includes(q)));
 }
 /* Admin tracker: what is waiting for a PM, what came back approved or rejected */
 function board(){
@@ -325,16 +326,16 @@ function board(){
 function list(){
   board();
   const rows=filtered(),by={};
-  rows.forEach(i=>(((by[job(i)]??={})[kind(i)]??={})[i.s]??=[]).push(i));
+  rows.forEach(i=>(((by[job(i)]??={})[grpK(i)]??={})[i.s]??=[]).push(i));
   const js=Object.keys(by).sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b));
   if(!js.length){$('list').innerHTML=role==='pm'&&pmName&&!JOBS.some(j=>j.pm===pmName)?`<p class="empty">No jobs are assigned to ${esc(pmName)} yet. On the Home page, press Edit on a job and pick ${esc(pmName)} as its project manager.</p>`:'<p class="empty">No invoices match. Try "Every status" or clear the search.</p>';return}
   $('list').innerHTML=js.map(j=>{
     const all=Object.values(by[j]).flatMap(t=>Object.values(t).flat());
-    const tot=all.reduce((a,i)=>a+(i.sub||0),0),fl=all.reduce((a,i)=>a+i.fl,0);
+    const tot=all.reduce((a,i)=>a+amt(i),0),fl=all.reduce((a,i)=>a+i.fl,0);
     return `<details class="job" open><summary><h2>${esc(j)}${jobNew(j)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j)} new</span>`:''}</h2><small>${all.length} inv · ${money(tot)}${fl?` · ${fl} rise${fl>1?'s':''}`:''}</small></summary>`+
-      KO.filter(k=>by[j][k]).map(k=>{const T=by[j][k],tv=Object.values(T).flat();return `<div class="kh k${k}">${KN[k]}<small>${tv.length} · ${money(tv.reduce((a,i)=>a+(i.sub||0),0))}</small></div>`+Object.keys(T).sort().map(s=>{const v=T[s],t=v.reduce((a,i)=>a+(i.sub||0),0),f=v.reduce((a,i)=>a+i.fl,0);
+      KG.filter(k=>by[j][k]).map(k=>{const T=by[j][k],tv=Object.values(T).flat();return `<div class="kh k${k}">${KN[k]}<small>${tv.length} · ${money(tv.reduce((a,i)=>a+amt(i),0))}</small></div>`+Object.keys(T).sort().map(s=>{const v=T[s],t=v.reduce((a,i)=>a+amt(i),0),f=v.reduce((a,i)=>a+i.fl,0);
         return `<details class="sup" open><summary>${esc(s)}<small>${v.length} · ${money(t)}${f?` <span class="pill bad">${f}</span>`:''}</small></summary>`+
-        v.map(i=>`<button class="inv" data-id="${esc(i.id)}" ${cur&&cur.id===i.id?'aria-current="true"':''}><span class="dot ${S(i).s.split(' ')[0]}" title="${esc(S(i).s)}"></span><span>${esc(i.cr?'Credit '+i.n:i.n)}${i.up?' <span class="pill dn">just added</span>':''}${dupOf(i)?` <span class="pill dup" title="${esc(dupOf(i).why)}">${dupOf(i).exact?'double-up':'double-up?'}</span>`:''}${arch(i)?' <span class="pill" style="background:var(--line)">archived</span>':''}</span><span class="num">${money(i.sub)}</span><span class="sub">${ddmm(i.d)} · <span class="pill st-${S(i).s.split(' ')[0]}">${esc(S(i).s==="Awaiting PM"&&jobPM(i)?"Waiting for "+jobPM(i).split(" ")[0]:S(i).s)}</span>${(role==='admin'&&S(i).nA)||(role==='pm'&&S(i).nP&&S(i).s==='Awaiting PM')?' <span class="pill bad">new</span>':''}${i.fl?` · <span class="pill bad">${i.fl} price rise${i.fl>1?'s':''}</span>`:''}${i.dn?` · <span class="pill dn">${i.dn} cheaper</span>`:''}</span></button>`).join('')+'</details>'}).join('')}).join('')+'</details>';
+        v.map(i=>`<button class="inv" data-id="${esc(i.id)}" ${cur&&cur.id===i.id?'aria-current="true"':''}><span class="dot ${S(i).s.split(' ')[0]}" title="${esc(S(i).s)}"></span><span>${esc(i.cr?'Credit '+i.n:i.n)}${i.up?' <span class="pill dn">just added</span>':''}${dupOf(i)?` <span class="pill dup" title="${esc(dupOf(i).why)}">${dupOf(i).exact?'double-up':'double-up?'}</span>`:''}${arch(i)?' <span class="pill" style="background:var(--line)">archived</span>':''}</span><span class="num">${money(amt(i))}</span><span class="sub">${ddmm(i.d)} · <span class="pill st-${S(i).s.split(' ')[0]}">${esc(S(i).s==="Awaiting PM"&&jobPM(i)?"Waiting for "+jobPM(i).split(" ")[0]:S(i).s)}</span>${(role==='admin'&&S(i).nA)||(role==='pm'&&S(i).nP&&S(i).s==='Awaiting PM')?' <span class="pill bad">new</span>':''}${i.fl?` · <span class="pill bad">${i.fl} price rise${i.fl>1?'s':''}</span>`:''}${i.dn?` · <span class="pill dn">${i.dn} cheaper</span>`:''}</span></button>`).join('')+'</details>'}).join('')}).join('')+'</details>';
   }).join('');
 }
 function email(i){
@@ -373,7 +374,7 @@ function show(id,auto){
       <div class="btns">${hasPdf&&DL?'<button class="btn" id="dl2">Download PDF only</button>':''}${MS?'<button class="btn" id="eml">Email file with PDF</button>':''}<a class="btn" href="${esc(mto)}">Open without the PDF</a><a class="btn" href="${esc(owa)}" target="_blank" rel="noopener">Outlook on the web</a><button class="btn" id="cp">Copy email</button></div>
       <p class="note" id="mn">The invoice itself is never changed. If the email file opens in the wrong program, right-click it, choose Open with, then Outlook, and tick "Always".</p></div>`:''}`;
   const jobSel=role==='admin'?`<select id="setJob" aria-label="Change job">${[...new Set([...JOBS.map(j=>j.no),job(i)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b)).map(j=>`<option ${j===job(i)?'selected':''}>${esc(j)}</option>`).join('')}</select>`:`<b>${esc(job(i))}</b>`;
-  $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?'Credit note':'Invoice'} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(i.sub)}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span></div></div>
+  $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?"Credit / adjustment":"Invoice"} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(amt(i))}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span></div></div>
     <div class="meta"><span>Job ${jobSel} <span>(${match})</span></span><span>File <b>${esc(i.f)}</b></span><span>Type ${role==='admin'?`<select id="setKind" aria-label="Invoice type">${KO.map(k=>`<option value="${k}" ${k===kind(i)?'selected':''}>${KN[k]}</option>`).join('')}</select>`:`<span class="pill k${kind(i)}">${KN[kind(i)]}</span>`}</span><span>Status <b>${esc(s.s)}</b></span></div>
     ${i.wf?`<p class="warn">This invoice was saved in the "${esc(i.wf)}" folder, but it is from ${esc(i.s)}. It is filed under ${esc(i.s)} here.</p>`:''}
     ${dupOf(i)?`<p class="warn dupw"><b>${dupOf(i).exact?'Double-up':'Possible double-up'}:</b> ${esc(dupOf(i).why)} Check before approving.${dupOf(i).o.id&&INV.some(x=>x.id===dupOf(i).o.id)?` <button class="btn" data-goto="${esc(dupOf(i).o.id)}" style="min-height:32px;margin-left:6px">Open the other one</button>`:''}</p>`:''}
@@ -552,9 +553,9 @@ async function markup(i){
 function flagAgainstHistory(rec){
   rec.L=rec.lines.map(l=>{
     let best=null;
-    if(l.code)for(const o of [...INV,...HIST]){if(o===rec||o.s!==rec.s||o.n===rec.n||(rec.d&&o.d&&o.d>rec.d))continue;for(const x of o.L)if(x[0]===l.code&&(!best||(o.d||'')>(best.d||'')))best={d:o.d,n:o.n,p:x[3]}}
+    if(l.code)for(const o of [...INV,...HIST]){if(o===rec||o.cr||o.s!==rec.s||o.n===rec.n||(rec.d&&o.d&&o.d>rec.d))continue;for(const x of o.L)if(x[0]===l.code&&(!best||(o.d||'')>(best.d||'')))best={d:o.d,n:o.n,p:x[3]}}
     let flag='new',ch=null;
-    if(best){ch=Math.round((l.unit_price-best.p)/best.p*1000)/10;flag=ch>5?'check':ch<-5?'down':'ok'}
+    if(best){ch=Math.round((l.unit_price-best.p)/best.p*1000)/10;flag=rec.cr?'ok':ch>5?'check':ch<-5?'down':'ok'}
     return [l.code,l.desc.slice(0,90),l.qty,l.unit_price,l.line_total,flag,best?best.p:null,best?best.d:null,best?best.n:null,ch];
   });
   delete rec.lines;rec.fl=rec.L.filter(l=>l[5]==='check').length;rec.dn=rec.L.filter(l=>l[5]==='down').length;return rec;
@@ -621,9 +622,9 @@ function home(on){
 }
 function drawJobs(){
   const SO={Active:0,'DLP period':1,Finished:2},cards=JOBS.slice().sort((a,b)=>(SO[a.status]||0)-(SO[b.status]||0)||a.no.localeCompare(b.no)).map(j=>{
-    const all=INV.filter(i=>job(i)===j.no),v=all.filter(i=>!arch(i)),na=all.length-v.length,tot=v.reduce((a,i)=>a+(i.sub||0),0),nw=v.filter(i=>S(i).s==='New').length,pm=v.filter(i=>S(i).s==='Awaiting PM').length,up=v.reduce((a,i)=>a+i.fl,0);
+    const all=INV.filter(i=>job(i)===j.no),v=all.filter(i=>!arch(i)),na=all.length-v.length,tot=v.reduce((a,i)=>a+amt(i),0),nw=v.filter(i=>S(i).s==='New').length,pm=v.filter(i=>S(i).s==='Awaiting PM').length,up=v.reduce((a,i)=>a+i.fl,0);
     return `<div class="jc ${j.status==='Finished'?'fin':''}"><div class="no">${esc(j.no)}${jobNew(j.no)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j.no)} new</span>`:''}</div><div class="site">${esc(j.site||'Site name not set')}</div><div class="ad">${esc(j.address||'No address yet')}</div><div class="pm">PM: ${esc(j.pm||'not set')}${j.status==='Finished'?' · Finished':''}</div>${j.status==='DLP period'?`<div><span class="pill dlp">DLP period${j.dlpEnd?` · ends ${ddmm(j.dlpEnd)}`:''}</span>${j.dlpEnd&&j.dlpEnd<todayISO()?' <span class="pill bad">DLP ended</span>':j.dlpEnd&&j.dlpEnd<=addDays(30)?' <span class="pill new">ends within 30 days</span>':''}</div>`:''}
-      <div class="nums"><span class="pill ok">${v.length} invoice${v.length===1?'':'s'} · ${money(tot)}</span>${KO.map(k=>{const t=v.filter(i=>kind(i)===k).reduce((a,i)=>a+(i.sub||0),0);return t?`<span class="pill k${k}">${KN[k]} ${money(t)}</span>`:''}).join('')}${nw?`<span class="pill new">${nw} for admin</span>`:''}${pm?`<span class="pill dn">${pm} for PM</span>`:''}${up?`<span class="pill bad">${up} price rise${up>1?'s':''}</span>`:''}${na?`<span class="pill" style="background:var(--line)">${na} archived</span>`:''}</div>
+      <div class="nums"><span class="pill ok">${v.length} invoice${v.length===1?'':'s'} · ${money(tot)}</span>${KG.map(k=>{const t=v.filter(i=>grpK(i)===k).reduce((a,i)=>a+amt(i),0);return t?`<span class="pill k${k}">${KN[k]} ${money(t)}</span>`:''}).join('')}${nw?`<span class="pill new">${nw} for admin</span>`:''}${pm?`<span class="pill dn">${pm} for PM</span>`:''}${up?`<span class="pill bad">${up} price rise${up>1?'s':''}</span>`:''}${na?`<span class="pill" style="background:var(--line)">${na} archived</span>`:''}</div>
       <div class="btns"><button class="btn pri" data-open="${esc(j.no)}">Open invoices</button><button class="btn" data-edit="${esc(j.no)}">Edit</button></div></div>`}).join('');
   const nr=live().filter(i=>job(i)==='Needs Review').length;
   $('jobs').innerHTML=cards+(nr?`<div class="jc"><div class="no" style="color:var(--newI)">Needs Review</div><div class="ad">Invoices with no job number or site words the app knows. Give each one a job.</div><div class="nums"><span class="pill new">${nr} invoices</span></div><div class="btns"><button class="btn pri" data-open="Needs Review">Open them</button></div></div>`:'')+'<div class="jc add" id="addJob" role="button" tabindex="0">+ Add a job</div>';
@@ -991,12 +992,12 @@ async function makeZip(v,label,n,b){
   try{
     for(const i of v){k++;n.textContent=`Stamping ${k} of ${v.length}…`;const s=S(i);
       const d=i.d||'0000-00-00',[y,m]=d.split('-'),month=i.d?`${y}-${m} ${MON[+m-1]}`:'No date';
-      const path=`${safe(job(i))}/${KN[kind(i)].replace('&','and')}/${month}/${safe(i.s)}/${safe(`${i.d||'no date'} ${i.s} ${i.cr?'credit '+i.n:i.n}`)}.pdf`;
+      const path=`${safe(job(i))}/${KN[grpK(i)].replace('&','and')}/${month}/${safe(i.s)}/${safe(`${i.d||'no date'} ${i.s} ${i.cr?'credit '+i.n:i.n}`)}.pdf`;
       let bytes=null;try{bytes=(i.pdf||i.pdfAsset||BYTES[i.id])?await pdfBytes(i):null}catch(e){}
       if(bytes){const line=s.at?`by ${s.by||'project manager'} on ${ddmm(s.at)}`:'(approved before this app was in use)';
         let out;try{out=await MarkPdf.approve(window.PDFLib,bytes,line,s.pc||'')}catch(e){out=bytes}
         zip.file(path,out,{binary:true})}else missing++;
-      rows.push([i.d||'',job(i),KN[kind(i)],i.s,i.n,i.sub??'',i.tot??'',s.by||'',s.at||'',s.pc||'',s.an||'',i.fl||0,bytes?path:'PDF not in app']);
+      rows.push([i.d||'',job(i),KN[grpK(i)],i.s,i.n,i.sub==null?'':amt(i),i.tot??'',s.by||'',s.at||'',s.pc||'',s.an||'',i.fl||0,bytes?path:'PDF not in app']);
     }
     const csv=rows.map(r=>r.map(c=>{c=String(c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n');
     zip.file('Approved invoices list.csv','﻿'+csv);
@@ -1024,7 +1025,7 @@ function drawApv(){
     <div class="btns" style="margin:0">${DL?`${nw.length&&nw.length<v.length?`<button class="btn pri" id="apNew">Download new ones (${nw.length})</button>`:''}<button class="btn ${nw.length&&nw.length<v.length?'':'pri'}" id="apAll" ${v.length?'':'disabled'}>Download zip for ${esc(apJob)} (${v.length})</button><button class="btn" id="apSel" ${selV.length?'':'disabled'}>Download ticked (${selV.length})</button><button class="btn" id="apEvery" ${appr.length?'':'disabled'}>Download every job (${appr.length})</button>`:''}</div></div><p class="note" id="apN">${noPdf?`${noPdf} of these ${noPdf===1?'has':'have'} no PDF saved in the shared database (marked <b>No PDF</b>). Drop ${noPdf===1?'that PDF':'those PDFs'} on the Admin page again and ${noPdf===1?'it':'they'} will be attached.`:'Tick invoices to download just those, or use the buttons to download a whole job or everything.'}</p>`+
     (v.length?Object.keys(months).sort().reverse().map(m=>{const [y,mo]=m.split('-');const rows=months[m];
       return `<h3 class="mon">${mo?MON[+mo-1]+' '+y:m} <small class="note">${rows.length} · ${money(rows.reduce((a,i)=>a+(i.sub||0),0))}</small></h3><div class="scroll"><table class="aptab"><thead><tr><th class="ck"><input type="checkbox" data-mon="${esc(m)}" aria-label="Tick all in this month" ${rows.every(i=>apSel.has(i.id))?'checked':''}></th><th>Date</th><th>Type</th><th>Supplier</th><th>Invoice</th><th class="num">Ex GST</th><th>Approved by</th><th>Comment</th><th>Downloaded</th></tr></thead><tbody>`+
-      rows.map(i=>{const s=S(i);return `<tr class="go" data-id="${esc(i.id)}"><td class="ck"><input type="checkbox" data-pick="${esc(i.id)}" aria-label="Tick ${esc(i.s+' '+i.n)}" ${apSel.has(i.id)?'checked':''}></td><td class="num">${ddmm(i.d)}</td><td><span class="pill k${kind(i)}">${KN[kind(i)]}</span></td><td>${esc(i.s)}</td><td>${esc(i.cr?'Credit '+i.n:i.n)}${i.fl?` <span class="pill bad">${i.fl} rise${i.fl>1?'s':''}</span>`:''}${hasPdf(i)?'':' <span class="pill" style="background:var(--line)">No PDF</span>'}</td><td class="num">${money(i.sub)}</td><td>${esc(s.by||(s.at?'':'before the app'))}${s.at?' · '+ddmm(s.at):''}</td><td>${esc(s.pc||'')}</td><td>${s.dl?ddmm(s.dl):'—'}</td></tr>`}).join('')+'</tbody></table></div>'}).join('')
+      rows.map(i=>{const s=S(i);return `<tr class="go" data-id="${esc(i.id)}"><td class="ck"><input type="checkbox" data-pick="${esc(i.id)}" aria-label="Tick ${esc(i.s+' '+i.n)}" ${apSel.has(i.id)?'checked':''}></td><td class="num">${ddmm(i.d)}</td><td><span class="pill k${kind(i)}">${KN[kind(i)]}</span></td><td>${esc(i.s)}</td><td>${esc(i.cr?'Credit '+i.n:i.n)}${i.fl?` <span class="pill bad">${i.fl} rise${i.fl>1?'s':''}</span>`:''}${hasPdf(i)?'':' <span class="pill" style="background:var(--line)">No PDF</span>'}</td><td class="num">${money(amt(i))}</td><td>${esc(s.by||(s.at?'':'before the app'))}${s.at?' · '+ddmm(s.at):''}</td><td>${esc(s.pc||'')}</td><td>${s.dl?ddmm(s.dl):'—'}</td></tr>`}).join('')+'</tbody></table></div>'}).join('')
     :`<p class="empty">No approved invoices for ${esc(apJob)} yet.</p>`);
   const go=(id,list,lab)=>{const e=$(id);if(e)e.onclick=()=>makeZip(list,lab||apJob,$('apN'),e)};go('apNew',nw);go('apAll',v);go('apSel',selV,'ticked');go('apEvery',appr,'all jobs');
 }
