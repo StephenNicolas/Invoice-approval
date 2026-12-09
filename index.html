@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invoice Approvals</title>
+<script>/* Return from Microsoft sign-in: hand the code to the app's own tab, then show the email when it is ready */
+(function(){var q=new URLSearchParams(location.search),st=q.get('state')||'';if(st.indexOf('oxms')!==0)return;window.__OXMS=1;
+  var bc=new BroadcastChannel('oxms');bc.postMessage({code:q.get('code'),state:st,error:q.get('error_description')||q.get('error')});
+  bc.onmessage=function(e){if(e.data&&e.data.go)location.replace(e.data.go);if(e.data&&e.data.err)document.body.innerHTML='<p style="font:16px sans-serif;padding:40px">'+e.data.err.replace(/</g,'&lt;')+'</p>'};
+  document.addEventListener('DOMContentLoaded',function(){document.body.innerHTML='<p style="font:16px sans-serif;padding:40px">Signed in to Outlook. Making your email…</p>'});})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -363,10 +368,9 @@ function show(id,auto){
     <div class="btns"><button class="btn go" id="ap">Approve</button><button class="btn no" id="rj">Reject</button><button class="btn" id="svP">Save comment</button></div><p class="note">Status: ${esc(s.s)}</p></div>
     ${mail?`<div class="box" id="mailbox"><h3>Email the supplier</h3><p class="to">To: <b>${esc(supEmail(i)||'no address yet: add it on the Home page under Suppliers')}</b>${cc?`<br>Cc: <b>${esc(ccList(i).join(', '))}</b>`:''}</p><pre class="mail">${esc(body)}</pre>
       <ol class="steps">
-        ${hasPdf&&DL?`<li><span>Make the email with the marked-up invoice <b>already attached</b>. It downloads as an email file.</span><button class="btn pri" id="eml">1. Make email with PDF attached</button></li>
-        <li><span>Open the downloaded email file (click it in your browser's downloads). It opens in Outlook as a new email with the PDF attached. Press Ctrl + End, add your signature, and Send.</span></li>`:(hasPdf?'<li><span>Downloading is not available in this window. Open the app in your web browser on a computer.</span></li>':'<li><span>The PDF for this invoice is not in the app, so it cannot be attached. Open the email below and attach the original from your files.</span></li>')}
+        ${hasPdf&&DL?`${MS?`<li><span>Opens the email in your own Outlook, already addressed, with the marked-up invoice <b>attached</b>. The first time, sign in with your work Microsoft account.</span><button class="btn pri" id="olk">Open in Outlook</button></li><li><span>Add your signature and Send. The email is also in your Drafts folder in Outlook on your computer.</span></li>`:`<li><span>Make the email with the marked-up invoice <b>already attached</b>. It downloads as an email file.</span><button class="btn pri" id="eml">Open in Outlook</button></li><li><span>Click the downloaded email file. It opens in Outlook as a new email with the PDF attached. Press Ctrl + End, add your signature, and Send.</span></li>`}`:(hasPdf?'<li><span>Downloading is not available in this window. Open the app in your web browser on a computer.</span></li>':'<li><span>The PDF for this invoice is not in the app, so it cannot be attached. Open the email below and attach the original from your files.</span></li>')}
       </ol>
-      <div class="btns">${hasPdf&&DL?'<button class="btn" id="dl2">Download PDF only</button>':''}<a class="btn" href="${esc(mto)}">Open in Outlook without the PDF</a><a class="btn" href="${esc(owa)}" target="_blank" rel="noopener">Outlook on the web</a><button class="btn" id="cp">Copy email</button></div>
+      <div class="btns">${hasPdf&&DL?'<button class="btn" id="dl2">Download PDF only</button>':''}${MS?'<button class="btn" id="eml">Email file with PDF</button>':''}<a class="btn" href="${esc(mto)}">Open without the PDF</a><a class="btn" href="${esc(owa)}" target="_blank" rel="noopener">Outlook on the web</a><button class="btn" id="cp">Copy email</button></div>
       <p class="note" id="mn">The invoice itself is never changed. If the email file opens in the wrong program, right-click it, choose Open with, then Outlook, and tick "Always".</p></div>`:''}`;
   const jobSel=role==='admin'?`<select id="setJob" aria-label="Change job">${[...new Set([...JOBS.map(j=>j.no),job(i)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b)).map(j=>`<option ${j===job(i)?'selected':''}>${esc(j)}</option>`).join('')}</select>`:`<b>${esc(job(i))}</b>`;
   $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?'Credit note':'Invoice'} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(i.sub)}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span></div></div>
@@ -392,7 +396,7 @@ function show(id,auto){
   on('ap',()=>{setS(i,{pc:$('pc').value,s:'Approved',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
   on('rj',()=>{setS(i,{pc:$('pc').value,s:'Rejected',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
   on('cp',async()=>{try{await navigator.clipboard.writeText(`To: ${supEmail(i)}${cc?'\nCc: '+cc:''}\nSubject: ${subj}\n\n${body}`);$('mn').textContent='Copied. Paste it into a new Outlook email.'}catch(e){$('mn').textContent='Copy was blocked here; select the text above instead.'}});
-  on('dl',()=>download(i,'dln'));on('dl2',()=>download(i,'mn'));on('eml',()=>draftEml(i,'mn'));
+  on('dl',()=>download(i,'dln'));on('dl2',()=>download(i,'mn'));on('eml',()=>draftEml(i,'mn'));on('olk',()=>outlookDraft(i,'mn'));
   on('goMail',()=>{wantMail=true;if(role!=='pm')setRole('pm',jobPM(i)||'');toMail()});
   const sj=$('setJob');if(sj)sj.onchange=()=>{setS(i,{j:sj.value});fill();stats();list();show(i.id)};
   const sk=$('setKind');if(sk)sk.onchange=()=>{setS(i,{k:sk.value});list();show(i.id)};
@@ -468,6 +472,36 @@ const CC_ALWAYS=['admin@oxfordgroup.com.au','jo@oxfordgroup.com.au'];
 function ccList(i){const out=[],seen=new Set();for(const e of [pmMail(sender(i)),...CC_ALWAYS]){const k=(e||'').trim().toLowerCase();if(k&&!seen.has(k)&&k!==(supEmail(i)||'').toLowerCase()){seen.add(k);out.push(e.trim())}}return out}
 function b64(u8){let s='';for(let k=0;k<u8.length;k+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(k,k+0x8000));return btoa(s)}
 const b64s=t=>b64(new TextEncoder().encode(t)),hdr=t=>/^[\x20-\x7e]*$/.test(t)?t:`=?UTF-8?B?${b64s(t)}?=`,wrap=t=>t.replace(/.{1,76}/g,'$&\r\n');
+/* ---- Outlook link (Microsoft 365): drafts the email in the person's own mailbox, PDF attached ---- */
+const MS=(window.OXF_CONFIG&&window.OXF_CONFIG.ms&&window.OXF_CONFIG.ms.clientId)?window.OXF_CONFIG.ms:null;
+const MS_AUTH=()=>`https://login.microsoftonline.com/${MS.tenant||'organizations'}/oauth2/v2.0`,MS_SCOPE='openid profile offline_access https://graph.microsoft.com/Mail.ReadWrite',MS_REDIR=()=>location.origin+location.pathname;
+const msTok={get(){try{return JSON.parse(localStorage.getItem('oxMsTok')||'null')}catch(e){return null}},set(t){try{localStorage.setItem('oxMsTok',JSON.stringify(t))}catch(e){}},clear(){try{localStorage.removeItem('oxMsTok')}catch(e){}}};
+const b64u=u8=>b64(u8).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function msTokenCall(body){const r=await fetch(MS_AUTH()+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:MS.clientId,scope:MS_SCOPE,...body})});const j=await r.json();
+  if(!r.ok||!j.access_token)throw new Error(j.error_description?j.error_description.split('\n')[0]:'Outlook sign-in failed.');
+  const t={at:j.access_token,rt:j.refresh_token||'',exp:Date.now()+(j.expires_in-120)*1000};msTok.set(t);return t}
+async function msToken(){const t=msTok.get();if(t&&t.exp>Date.now())return t.at;if(t&&t.rt){try{return (await msTokenCall({grant_type:'refresh_token',refresh_token:t.rt})).at}catch(e){msTok.clear()}}return null}
+async function msLogin(tab){const ver=b64u(crypto.getRandomValues(new Uint8Array(32))),chal=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)))),state='oxms'+b64u(crypto.getRandomValues(new Uint8Array(12)));
+  const url=MS_AUTH()+'/authorize?'+new URLSearchParams({client_id:MS.clientId,response_type:'code',redirect_uri:MS_REDIR(),scope:MS_SCOPE,state,code_challenge:chal,code_challenge_method:'S256',prompt:'select_account',...(ME?{login_hint:ME}:{})});
+  const bc=new BroadcastChannel('oxms');const got=new Promise((res,rej)=>{const to=setTimeout(()=>rej(new Error('Outlook sign-in took too long. Try again.')),300000);bc.onmessage=e=>{const d=e.data||{};if(d.state!==state)return;clearTimeout(to);d.code?res(d.code):rej(new Error(d.error||'Outlook sign-in was cancelled.'))}});
+  tab.location.href=url;try{const code=await got;return (await msTokenCall({grant_type:'authorization_code',code,redirect_uri:MS_REDIR(),code_verifier:ver})).at}finally{setTimeout(()=>bc.close(),5000)}}
+function tabSay(tab,t){try{tab.document.body.innerHTML=`<p style="font:16px sans-serif;padding:40px">${esc(t)}</p>`}catch(e){const bc=new BroadcastChannel('oxms');bc.postMessage({err:t});setTimeout(()=>bc.close(),1000)}}
+async function outlookDraft(i,noteId){const n=$(noteId),say=t=>{if(n)n.textContent=t};
+  const tab=window.open('','_blank');if(tab)tabSay(tab,'Making your email…');
+  try{let at=await msToken();if(!at){if(!tab)throw new Error('Your browser blocked the Outlook window. Allow pop-ups for this site and try again.');say('Signing in to Outlook in the new tab…');at=await msLogin(tab)}
+    say('Making the email in Outlook with the marked-up invoice attached…');
+    const pdf=await download(i,noteId,{bytes:true});if(!pdf||!pdf.out)throw new Error('Could not make the marked-up PDF.');
+    if(pdf.out.byteLength>3e6){if(tab&&!tab.closed)tab.close();say('This PDF is too big to send straight to Outlook, so it is downloading as an email file instead.');return draftEml(i,noteId)}
+    const body=email(i).split('\n').slice(3).join('\n'),html=`<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${body.split(/\n\n+/).map(p=>`<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('')}</div>`;
+    const rcp=a=>a.filter(Boolean).map(x=>({emailAddress:{address:x}}));
+    const msg={subject:`Price query: Invoice ${i.n}, Job ${job(i)}`,body:{contentType:'HTML',content:html},toRecipients:rcp([supEmail(i)]),ccRecipients:rcp(ccList(i)),
+      attachments:[{'@odata.type':'#microsoft.graph.fileAttachment',name:pdf.name,contentType:'application/pdf',contentBytes:b64(new Uint8Array(pdf.out))}]};
+    let r=await fetch('https://graph.microsoft.com/v1.0/me/messages',{method:'POST',headers:{Authorization:'Bearer '+at,'Content-Type':'application/json'},body:JSON.stringify(msg)});
+    if(r.status===401){msTok.clear();throw new Error('Your Outlook sign-in expired. Click the button again.')}
+    const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Outlook did not accept the email.');
+    if(tab&&!tab.closed){try{tab.location.href=j.webLink}catch(e){}}const bc=new BroadcastChannel('oxms');bc.postMessage({go:j.webLink});setTimeout(()=>bc.close(),1500);
+    say('Done. The email is open in the new tab, with the PDF attached. It is also in your Drafts folder in Outlook on your computer. Add your signature and Send.');
+  }catch(e){say(e.message||'Could not make the email in Outlook.');if(tab&&!tab.closed)tabSay(tab,(e.message||'Could not make the email.')+' You can close this tab.')}}
 async function draftEml(i,noteId){const n=$(noteId),say=t=>{if(n)n.textContent=t};
   try{say('Making the email with the marked-up invoice attached…');
     const pdf=await download(i,noteId,{bytes:true});if(!pdf||!pdf.out)return;
@@ -1150,7 +1184,7 @@ async function importPack(f,n){n=n||$('pkn');try{const j=JSON.parse(await f.text
     for(let k=0;k<rows.length;k+=10){const {error}=await SB.from('docs').upsert(rows.slice(k,k+10));if(error)throw error}
     {const {data:cs}=await SB.from('docs').select('path,data').eq('path','app/settings');const cur=cs&&cs[0]&&cs[0].data;if(cur&&!(cur.sups||[]).length){const {error}=await SB.from('docs').upsert({path:'app/settings',data:{...cur,sups:j.suppliers}});if(error)throw error}}
     n.textContent='Done. Reloading…';setTimeout(()=>location.reload(),800)}catch(e){n.textContent=e&&e.message?'Could not upload: '+e.message:'That is not the Oxford data pack file.'}}
-function loadBase(){if(CFG)return supaStart();return Promise.all([fetch('invoices.json').then(r=>r.json()),fetch('suppliers.json').then(r=>r.json())])}
+function loadBase(){if(window.__OXMS)return new Promise(()=>{});if(CFG)return supaStart();return Promise.all([fetch('invoices.json').then(r=>r.json()),fetch('suppliers.json').then(r=>r.json())])}
 loadBase().then(([d,s])=>{
   let savedS=null,savedJ=null;try{savedS=JSON.parse(localStorage.getItem('invSups')||'null');savedJ=JSON.parse(localStorage.getItem('invJobs')||'null')}catch(e){}
   SUP=s.map(x=>({...x,...((savedS||[]).find(y=>y.name===x.name)||{})}));(savedS||[]).forEach(y=>{if(!SUP.some(x=>x.name===y.name))SUP.push(y)});
