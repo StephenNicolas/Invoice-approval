@@ -816,7 +816,15 @@ function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localSto
     $('bkNo').onclick=()=>drawBackup();
     $('bkYes').onclick=()=>{try{Object.keys(backupData()).forEach(k=>localStorage.removeItem(k));Object.entries(j.data).forEach(([k,v])=>{if(k.startsWith('inv'))localStorage.setItem(k,v)});if(SHARED)localStorage.setItem('invPushOnLoad','1');location.reload()}catch(x){n.textContent='Could not load it: this browser would not store that much.'}}})};
 }
-let REREAD=0;
+let REREAD=0,CRSCAN=(()=>{try{return +localStorage.getItem('invCrScan')||0}catch(e){return 0}})();
+/* Once per database: look again at invoices already in the app (any status, approved too) and move credits and adjustments into their own section. Only the credit marking changes. */
+async function creditScan(){const V=1;if(CRSCAN>=V||REREAD||!window.pdfjsLib)return;CRSCAN=V;try{localStorage.setItem('invCrScan',V)}catch(e){}
+  const todo=INV.filter(i=>i.up&&!i.cr&&hasPdf(i)),moved=[];
+  for(const i0 of todo){try{const bytes=await pdfBytes(i0),doc=await pdfjsLib.getDocument({data:bytes,useSystemFonts:true}).promise,lay=await textOf(doc);
+      const r=InvParser.parseInvoice(lay.text,i0.f||'',SUP,{});const i=INV.find(x=>x.id===i0.id);if(r.unreadable||!r.is_credit||!i||i.cr)continue;
+      i.cr=true;i.L=(i.L||[]).map(l=>{const o=l.slice();if(o[5]==='check'||o[5]==='down')o[5]='ok';return o});i.L0=(i.L0||i.L).map(l=>{const o=l.slice();if(o[5]==='check'||o[5]==='down')o[5]='ok';return o});i.fl=0;i.dn=0;moved.push(i)}catch(e){}}
+  save();if(SHARED)pushSettings();
+  if(moved.length){stats();fill();list();if(!$('home').hidden)drawJobs();const l=$('log');if(l){const li=document.createElement('li');li.innerHTML=`<span class="pill kC">credits</span> Moved ${moved.length} existing credit${moved.length===1?'':'s'} into Credits &amp; adjustments: ${moved.map(i=>esc(i.s+' '+i.n)).join(', ')}.`;l.prepend(li)}}}
 function mergeDups(){const ups=INV.filter(i=>i.up),gone=new Set(),num=i=>Number(String(i.id).replace(/\D/g,''))||0;let n=0;
   for(const a of ups)for(const b of ups){if(a===b||gone.has(a.id)||gone.has(b.id)||a.s!==b.s||!!a.cr!==!!b.cr||!sameNo(a.n,b.n))continue;
     const sa=!!st[a.id],sb=!!st[b.id];let keep,drop;if(sa!==sb){keep=sa?a:b;drop=sa?b:a}else{keep=num(a)<=num(b)?a:b;drop=keep===a?b:a}
@@ -1083,7 +1091,7 @@ const shareNote=t=>{const e=$('sub');if(e)e.textContent=t};
 function pushPrefix(prefix,want){if(!SHARED)return;Object.keys(LW).filter(k=>k.startsWith(prefix)&&!(k in want)).forEach(k=>qset(k,null));for(const k in want)qset(k,want[k])}
 function pushSt(){const w={};for(const id in st)w['inv/'+enc(id)]={...st[id],_id:id};pushPrefix('inv/',w)}
 function pushUp(){const w={};INV.filter(i=>i.up).forEach(i=>{const {L,sv,...r}=i;w['up/'+enc(i.id)]=r});pushPrefix('up/',w)}
-function pushSettings(){if(!SHARED)return;qset('app/settings',{...(SB?{jobsClean:true}:{}),jobs:JOBS,pms:PMS,pmMail:PMMAIL,sups:SUP,jren:JREN,arch:ARCH,fresh:FRESH,links:LINKS})}
+function pushSettings(){if(!SHARED)return;qset('app/settings',{...(SB?{jobsClean:true}:{}),crScan:CRSCAN,jobs:JOBS,pms:PMS,pmMail:PMMAIL,sups:SUP,jren:JREN,arch:ARCH,fresh:FRESH,links:LINKS})}
 function pushPL(){const w={};if(PL){const {rows,...meta}=PL;const n=Math.ceil(rows.length/400)||1;w['pl/meta']={...meta,chunks:n};for(let k=0;k<n;k++)w['plrows/c'+k]={k,rows:rows.slice(k*400,k*400+400)}}pushPrefix('pl/',Object.fromEntries(Object.entries(w).filter(([k])=>k.startsWith('pl/'))));pushPrefix('plrows/',Object.fromEntries(Object.entries(w).filter(([k])=>k.startsWith('plrows/'))))}
 function pushSP(){const w={};for(const sp in SPI){const e=Object.entries(SPI[sp]);for(let k=0;k*1000<Math.max(e.length,1);k++)w['sp/'+enc(sp)+'-'+k]={sup:sp,k,items:Object.fromEntries(e.slice(k*1000,k*1000+1000))}}pushPrefix('sp/',w)}
 function pushAll(){pushSettings();pushSt();pushUp();pushPL();pushSP()}
@@ -1095,7 +1103,7 @@ function refreshAll(){if(!REREAD)mergeDups();applyPL();setSub();stats();fill();r
   if(cur&&$('home').hidden){if(busyIn('det'))redrawLater=true;else{const c=byId(cur.id);if(c)show(c.id,true)}}}
 document.addEventListener('focusout',()=>{if(redrawLater){redrawLater=false;setTimeout(()=>{if(cur&&!busyIn('det'))show(cur.id,true)},50)}});
 function rec(prefix,snap){Object.keys(LW).filter(k=>k.startsWith(prefix)).forEach(k=>delete LW[k]);snap.docs.forEach(d=>{LW[prefix+d.id]=JSON.stringify(d.data())})}
-function applySettings(){const s=SNAP.settings;if(!s||!s.exists)return;const d=s.data();
+function applySettings(){const s=SNAP.settings;if(!s||!s.exists)return;const d=s.data();if(d.crScan)CRSCAN=Math.max(CRSCAN,d.crScan);
   JOBS=d.jobs||JOBS;if(SB&&!d.jobsClean){const auto=new Set(BUILTIN.map(i=>i.j));JOBS=JOBS.filter(j=>!(auto.has(j.no)&&(!j.site||j.site==='Parkes Street, Parramatta')&&(!j.address||j.address.startsWith('5-7 Parkes Street'))));setTimeout(pushSettings,0)}PMS=d.pms||PMS;PMMAIL=d.pmMail||PMMAIL;if(d.sups&&(d.sups.length||!SUP.length))SUP=d.sups.map(x=>({...x}));JREN=d.jren||{};ARCH=d.arch||'';LINKS=d.links||{};
   if(typeof d.fresh==='boolean'&&d.fresh!==FRESH&&!SB){FRESH=d.fresh;HIST=FRESH?BUILTIN:[];INV=[...INV.filter(i=>i.up),...(FRESH?[]:BUILTIN)]}}
 function applyInv(){const s=SNAP.inv;if(!s)return;const n={};s.docs.forEach(d=>{const {_id,...v}=d.data();n[_id||d.id]=v});st=n}
@@ -1115,7 +1123,7 @@ function onSnap(key,prefix,snap){SNAP[key]=snap;
 function begin(){started=true;SHARED=true;
   if(restoring||!SNAP.settings.exists){try{localStorage.removeItem('invPushOnLoad')}catch(e){}pushAll()}
   else{applySettings();applyInv();applyUp();applyPLr();applySP();try{localSave()}catch(e){}}
-  refreshAll()}
+  refreshAll();setTimeout(creditScan,2500)}
 function localSave(){try{localStorage.setItem('invSt',JSON.stringify(st));localStorage.setItem('invNew',JSON.stringify(INV.filter(i=>i.up).map(({L,...r})=>({...r,L}))));localStorage.setItem('invJobs',JSON.stringify(JOBS));localStorage.setItem('invPMs',JSON.stringify(PMS));localStorage.setItem('invPMmail',JSON.stringify(PMMAIL));localStorage.setItem('invSups',JSON.stringify(SUP));localStorage.setItem('invJobRen',JSON.stringify(JREN));localStorage.setItem('invLinks',JSON.stringify(LINKS));localStorage.setItem('invSP',JSON.stringify(SPI));PL?localStorage.setItem('invPL',JSON.stringify(PL)):localStorage.removeItem('invPL');localStorage.setItem('invFresh',FRESH?'1':'0');ARCH?localStorage.setItem('invArch',ARCH):localStorage.removeItem('invArch')}catch(e){}}
 async function shareInit(){
   if(SB){SDB=supaDB(SB);ASSETS=supaAssets(SB)}else{
@@ -1202,6 +1210,7 @@ loadBase().then(([d,s])=>{
   applyPL();roles(false);fill();stats();list();
   const first=INV.find(i=>i.fl&&i.pdf)||INV[0];if(first)show(first.id);else $('det').innerHTML='<div class="box"><h3>Ready to test</h3><p style="margin:0">Drop invoice PDFs into the box on the left. Each one is read, filed to its job and supplier, and checked against the price list, your past prices and other suppliers.</p></div>';
   shareInit();if(SB){$('signout').onclick=()=>SB.auth.signOut()}
+  setTimeout(()=>{if(!SHARED)creditScan()},6000);
 }).catch(()=>{$('list').innerHTML='<p class="empty">Could not load the invoices.</p>'});
 }
 </script>
