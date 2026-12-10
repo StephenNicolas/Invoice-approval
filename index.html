@@ -178,8 +178,10 @@ summary::-webkit-details-marker{display:none}
 </style>
 <div class="main" id="mainv">
  <div class="side">
+  <div id="dropWrap">
   <label class="drop" id="drop"><input type="file" id="file" accept="application/pdf,.pdf" multiple><b>Drop invoice PDFs or folders here</b><span>or tap to choose files. Each one is read, matched to its job and supplier, and price-checked.</span></label>
   <label class="btn" style="display:flex;justify-content:center;margin:-4px 0 12px;cursor:pointer">Choose a folder of invoices<input type="file" id="dirIn" webkitdirectory multiple hidden></label>
+  </div>
   <ul class="log" id="log" aria-live="polite"></ul>
   <div id="board"></div>
   <nav id="list" aria-label="Invoices by job and supplier"><p class="empty">Loading invoices…</p></nav>
@@ -636,7 +638,7 @@ function roles(on){
   $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices on their jobs">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
 }
 $('roles').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r;if(r==='home')home(true);else if(r==='approved')approvedView();else if(r==='db')dbView();else if(r==='admin')setRole('admin');else setRole('pm',r.slice(3))};
-function setRole(r,name){role=r;if(r==='pm')pmName=name??pmName;home(false);roles(false);list();
+function setRole(r,name){role=r;{const w=$('dropWrap');if(w)w.hidden=r!=='admin'}if(r==='pm')pmName=name??pmName;home(false);roles(false);list();
   if(cur&&role==='pm'&&pmName&&jobPM(cur)!==pmName){const f=filtered();cur=null;$('det').innerHTML=`<p class="empty">${f.length?'Pick an invoice on the left.':''}</p>`;if(f.length)show((f.find(i=>S(i).s==='Awaiting PM')||f[0]).id,true)}
   else if(cur)show(cur.id)}
 /* Home: jobs and suppliers */
