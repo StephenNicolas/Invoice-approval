@@ -365,7 +365,7 @@ function show(id,auto){
   const i=byId(id);if(!i)return;cur=i;if(!auto&&role==='admin'&&st[i.id]&&st[i.id].nA){st[i.id].nA=0;save();roles(false);board()}
   if(!auto&&role==='pm'&&jobPM(i)===pmName&&isMe(pmName)&&((st[i.id]&&st[i.id].nP)||newJ(i))){st[i.id]={...S(i),nP:0,ps:1};save();roles(false);board();setTimeout(list,0)}const s=S(i);
   document.querySelectorAll('.inv').forEach(b=>b.toggleAttribute('aria-current',b.dataset.id===String(i.id)));
-  const match={reference:'job number on invoice','site address':'matched by site address',folder:'from the folder name',none:'no job number found',manual:'set by admin'}[S(i).j?'manual':i.m];
+  const match={reference:'job number on invoice','site address':'matched by site address',folder:'from the folder name',none:'no job number found',manual:'changed by hand'}[S(i).j?'manual':i.m];
   const mail=email(i),hasPdf=i.pdf||BYTES[i.id]||i.pdfAsset;
   const cc=ccList(i).join(','),mm=mailMode[i.id]||defMode(i),md=mailText(i,mm);
   const mbox=`<div class="box" id="mailbox"><h3>Email the supplier</h3>
@@ -384,9 +384,10 @@ function show(id,auto){
     <div class="box"><h3>PM comments</h3><textarea id="pc" placeholder="Approval comments">${esc(s.pc||'')}</textarea>
     <div class="btns"><button class="btn go" id="ap">Approve</button><button class="btn no" id="rj">Reject</button><button class="btn" id="svP">Save comment</button></div><p class="note">Status: ${esc(s.s)}</p></div>
 `;
-  const jobSel=role==='admin'?`<select id="setJob" aria-label="Change job">${[...new Set([...JOBS.map(j=>j.no),job(i)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b)).map(j=>`<option ${j===job(i)?'selected':''}>${esc(j)}</option>`).join('')}</select>`:`<b>${esc(job(i))}</b>`;
+  const jobSel=(role==='admin'||role==='pm')?`<select id="setJob" aria-label="Change job">${[...new Set([...JOBS.map(j=>j.no),job(i)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b)).map(j=>`<option ${j===job(i)?'selected':''}>${esc(j)}</option>`).join('')}</select>`:`<b>${esc(job(i))}</b>`;
   $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?"Credit / adjustment":"Invoice"} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(amt(i))}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span></div></div>
     <div class="meta"><span>Job ${jobSel} <span>(${match})</span></span><span>File <b>${esc(i.f)}</b></span><span>Type ${role==='admin'?`<select id="setKind" aria-label="Invoice type">${KO.map(k=>`<option value="${k}" ${k===kind(i)?'selected':''}>${KN[k]}</option>`).join('')}</select>`:`<span class="pill k${kind(i)}">${KN[kind(i)]}</span>`}</span><span>Status <b>${esc(s.s)}</b></span></div>
+    ${s.mv?`<p class="warn">Job changed from <b>${esc(s.mv.from)}</b> to <b>${esc(s.mv.to)}</b> by ${esc(s.mv.by)} on ${ddmm(s.mv.at)}.${role==='pm'&&jobPM(i)&&jobPM(i)!==pmName?` It is now in ${esc(jobPM(i))}'s tab.`:''}</p>`:''}
     ${i.wf?`<p class="warn">This invoice was saved in the "${esc(i.wf)}" folder, but it is from ${esc(i.s)}. It is filed under ${esc(i.s)} here.</p>`:''}
     ${dupOf(i)?`<p class="warn dupw"><b>${dupOf(i).exact?'Double-up':'Possible double-up'}:</b> ${esc(dupOf(i).why)} Check before approving.${dupOf(i).o.id&&INV.some(x=>x.id===dupOf(i).o.id)?` <button class="btn" data-goto="${esc(dupOf(i).o.id)}" style="min-height:32px;margin-left:6px">Open the other one</button>`:''}</p>`:''}
     ${i.sv>0?`<p class="warn" style="background:light-dark(#efe3fb,#2b1840);color:light-dark(#5b1d91,#e2c6ff)">Could have saved <b>${money(i.sv)}</b> on this invoice: ${i.L.filter(l=>l[13]).length} item${i.L.filter(l=>l[13]).length>1?'s are':' is'} cheaper at another supplier. See the purple notes. This is for you only and never goes to the supplier.</p>`:''}
@@ -413,7 +414,9 @@ function show(id,auto){
   on('cp',async()=>{const {subj,body}=mailNow(i);try{await navigator.clipboard.writeText(`To: ${supEmail(i)}${cc?'\nCc: '+cc:''}\nSubject: ${subj}\n\n${body}`);$('mn').textContent='Copied. Paste it into a new Outlook email.'}catch(e){$('mn').textContent='Copy was blocked here; select the text above instead.'}});
   on('dl',()=>download(i,'dln'));on('dl2',()=>download(i,'mn'));on('eml',()=>draftEml(i,'mn'));on('olk',()=>outlookDraft(i,'mn'));
   on('goMail',()=>toMail());
-  const sj=$('setJob');if(sj)sj.onchange=()=>{setS(i,{j:sj.value});fill();stats();list();show(i.id)};
+  const sj=$('setJob');if(sj)sj.onchange=()=>{const from=job(i),to=sj.value,who=role==='pm'?pmName:(ME||'Admin');if(from===to)return;
+    setS(i,{j:to,mv:{from,to,by:who,at:todayISO()},...(role==='pm'?{nA:1}:{}),...(S(i).s==='Awaiting PM'?{nP:1}:{}),ps:0});
+    fill();stats();roles(false);board();list();show(i.id)};
   const sk=$('setKind');if(sk)sk.onchange=()=>{setS(i,{k:sk.value});list();show(i.id)};
   const mini=$('mini');if(mini){$('one').onchange=e=>handle([...e.target.files],i);dz(mini,f=>handle(f,i))}
   if(tab==='pdf'&&hasPdf)markup(i);
