@@ -120,6 +120,8 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .mrow{margin:0 0 8px}.mrow label,.mlab{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);margin:8px 0}.mrow select,.mlab input,.mlab textarea{font:15px Inter,system-ui,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;background:var(--card,#fff)}.mlab textarea{min-height:200px;line-height:1.45}
 .poin{font:15px Inter,system-ui,sans-serif;min-height:36px;width:11em;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card,#fff);color:var(--ink);text-transform:uppercase}.pill.po{background:light-dark(#e6eefb,#1b2a44);color:light-dark(#1d4f91,#bcd4ff)}.pill.addpo{background:transparent;border:1px dashed var(--line);color:var(--mute);cursor:pointer}
 .dupdlg{max-width:560px;border:0;border-top:8px solid #d1242f;border-radius:14px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--card,#fff)}.dupdlg h2{color:#b3141c;margin:0 0 8px}.dupdlg ul{padding-left:18px}.dupdlg li{margin:0 0 10px}.dupdlg::backdrop{background:rgba(0,0,0,.45)}
+.jctab tfoot th{border-top:2px solid var(--ink);text-align:left}.jctab tfoot th.num{text-align:right}.jcd td{background:var(--zone)}.jcgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;padding:6px 4px}.jcgrid h4{margin:4px 0 6px}table.mini{border-collapse:collapse;width:100%;font-size:14px}table.mini td,table.mini th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}table.mini .num{text-align:right}
+.jc .spent{font-size:15px;margin:6px 0 2px}.jc .spent b{font-size:18px;color:#16794b}
 .rjact{white-space:nowrap}.rjact .btn{min-height:36px;font-size:14px;padding:0 10px;margin:2px}.rjjob{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
 .apview{display:flex;gap:8px;margin:0 0 10px}.apview button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card,#fff);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}.apview button small{font-weight:500;color:var(--mute)}.apview button[aria-pressed="true"]{background:#16794b;color:#fff;border-color:#16794b}.apview button[aria-pressed="true"] small{color:#dfe9dd}
@@ -131,6 +133,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
   <div class="jtabs" id="apTabs" role="tablist" aria-label="Job"></div>
   <div id="apBody"></div>
 </section>
+<section id="jcv" hidden style="padding:20px max(4vw,16px) 48px"></section>
 <section id="rjv" hidden style="padding:20px max(4vw,16px) 48px"></section>
 <section id="dbv" hidden style="padding:20px max(4vw,16px) 48px"></section>
 <section class="stats" id="stats" aria-label="Summary"></section>
@@ -652,11 +655,11 @@ const newJ=i=>!!i.up&&!arch(i)&&!(st[i.id]&&st[i.id].ps)&&S(i).s!=='Approved'&&S
 const jobNew=no=>INV.filter(i=>job(i)===no&&newJ(i)).length;
 const pmNew=n=>INV.filter(i=>!arch(i)&&jobPM(i)===n&&((S(i).s==='Awaiting PM'&&S(i).nP)||newJ(i))).length;
 function roles(on){
-  const cur=on===true?'home':on==='approved'?'approved':on==='rejected'?'rejected':on==='db'?'db':role==='pm'?'pm:'+pmName:'admin';
+  const cur=on===true?'home':on==='approved'?'approved':on==='rejected'?'rejected':on==='costs'?'costs':on==='db'?'db':role==='pm'?'pm:'+pmName:'admin';
   const nA=INV.filter(i=>S(i).nA).length,nRj=INV.filter(i=>S(i).s==='Rejected'&&!arch(i)&&!S(i).ch).length;
-  $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['rejected','Rejected'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='rejected'&&nRj?`<span class="cnt" title="${nRj} rejected invoices to chase">${nRj}</span>`:''}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices on their jobs">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
+  $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['rejected','Rejected'],['costs','Job costs'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='rejected'&&nRj?`<span class="cnt" title="${nRj} rejected invoices to chase">${nRj}</span>`:''}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices on their jobs">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
 }
-$('roles').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r;if(r==='home')home(true);else if(r==='approved')approvedView();else if(r==='rejected')rejectedView();else if(r==='db')dbView();else if(r==='admin')setRole('admin');else setRole('pm',r.slice(3))};
+$('roles').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r;if(r==='home')home(true);else if(r==='approved')approvedView();else if(r==='rejected')rejectedView();else if(r==='costs')costsView();else if(r==='db')dbView();else if(r==='admin')setRole('admin');else setRole('pm',r.slice(3))};
 function setRole(r,name){role=r;{const w=$('dropWrap');if(w)w.hidden=r!=='admin'}if(r==='pm')pmName=name??pmName;home(false);roles(false);list();
   if(cur&&role==='pm'&&pmName&&jobPM(cur)!==pmName){const f=filtered();cur=null;$('det').innerHTML=`<p class="empty">${f.length?'Pick an invoice on the left.':''}</p>`;if(f.length)show((f.find(i=>S(i).s==='Awaiting PM')||f[0]).id,true)}
   else if(cur)show(cur.id)}
@@ -664,14 +667,15 @@ function setRole(r,name){role=r;{const w=$('dropWrap');if(w)w.hidden=r!=='admin'
 const saveSet=()=>{try{localStorage.setItem('invJobRen',JSON.stringify(JREN));localStorage.setItem('invPMs',JSON.stringify(PMS));localStorage.setItem('invPMmail',JSON.stringify(PMMAIL));localStorage.setItem('invJobs',JSON.stringify(JOBS));localStorage.setItem('invSups',JSON.stringify(SUP))}catch(e){}if(typeof pushSettings==='function')pushSettings()};
 function supEmail(i){const s=SUP.find(x=>x.name===i.s);return (s&&s.email)||i.e||''}
 function home(on){
-  $('apv').hidden=true;$('dbv').hidden=true;$('rjv').hidden=true;
+  $('apv').hidden=true;$('dbv').hidden=true;$('rjv').hidden=true;$('jcv').hidden=true;
   $('home').hidden=!on;['stats','mainv'].forEach(k=>$(k).hidden=on);document.querySelector('.filters').hidden=on;
   roles(on);if(on){drawPack();drawBackup();drawReread();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
 }
 function drawJobs(){
-  const SO={Active:0,'DLP period':1,Finished:2},cards=JOBS.slice().sort((a,b)=>(SO[a.status]||0)-(SO[b.status]||0)||a.no.localeCompare(b.no)).map(j=>{
+  const JC=Object.fromEntries(jobCosts().map(c=>[c.j,c])),SO={Active:0,'DLP period':1,Finished:2},cards=JOBS.slice().sort((a,b)=>(SO[a.status]||0)-(SO[b.status]||0)||a.no.localeCompare(b.no)).map(j=>{
     const all=INV.filter(i=>job(i)===j.no),v=all.filter(i=>!arch(i)),na=all.length-v.length,tot=v.reduce((a,i)=>a+amt(i),0),nw=v.filter(i=>S(i).s==='New').length,pm=v.filter(i=>S(i).s==='Awaiting PM').length,up=v.reduce((a,i)=>a+i.fl,0);
     return `<div class="jc ${j.status==='Finished'?'fin':''}"><div class="no">${esc(j.no)}${jobNew(j.no)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j.no)} new</span>`:''}</div><div class="site">${esc(j.site||'Site name not set')}</div><div class="ad">${esc(j.address||'No address yet')}</div><div class="pm">PM: ${esc(j.pm||'not set')}${j.status==='Finished'?' · Finished':''}</div>${j.status==='DLP period'?`<div><span class="pill dlp">DLP period${j.dlpEnd?` · ends ${ddmm(j.dlpEnd)}`:''}</span>${j.dlpEnd&&j.dlpEnd<todayISO()?' <span class="pill bad">DLP ended</span>':j.dlpEnd&&j.dlpEnd<=addDays(30)?' <span class="pill new">ends within 30 days</span>':''}</div>`:''}
+      <div class="spent" title="Approved invoices plus earlier invoices, less credits, ex GST">Spent to date <b>${money((JC[j.no]||{}).spent||0)}</b></div>
       <div class="nums"><span class="pill ok">${v.length} invoice${v.length===1?'':'s'} · ${money(tot)}</span>${KG.map(k=>{const t=v.filter(i=>grpK(i)===k).reduce((a,i)=>a+amt(i),0);return t?`<span class="pill k${k}">${KN[k]} ${money(t)}</span>`:''}).join('')}${nw?`<span class="pill new">${nw} for admin</span>`:''}${pm?`<span class="pill dn">${pm} for PM</span>`:''}${up?`<span class="pill bad">${up} price rise${up>1?'s':''}</span>`:''}${na?`<span class="pill" style="background:var(--line)">${na} archived</span>`:''}</div>
       <div class="btns"><button class="btn pri" data-open="${esc(j.no)}">Open invoices</button><button class="btn" data-edit="${esc(j.no)}">Edit</button></div></div>`}).join('');
   const nr=live().filter(i=>job(i)==='Needs Review').length;
@@ -994,7 +998,7 @@ $('dbv').addEventListener('click',e=>{const t=e.target;
 let dbTab='list';
 /* ---- Price list tab: the database itself ---- */
 let dbQ='',dbOnly=false,dbAdd=false,dbPage=0;
-function hideViews(){['home','apv','dbv','rjv'].forEach(k=>$(k).hidden=true);['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true}
+function hideViews(){['home','apv','dbv','rjv','jcv'].forEach(k=>$(k).hidden=true);['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true}
 function dbView(){hideViews();$('dbv').hidden=false;roles('db');drawDB();window.scrollTo(0,0)}
 function drawDB(){
   const b=$('dbv'),tabs=`<div class="jtabs" role="tablist"><button data-dbtab="list" aria-pressed="${dbTab==='list'}">Our price list</button><button data-dbtab="cmp" aria-pressed="${dbTab==='cmp'}">Compare suppliers</button></div>`;
@@ -1070,6 +1074,30 @@ async function makeZip(v,label,n,b){
 let apJob='',apView='cur',apFlash='';const apSel=new Set();
 const apIn=i=>{const a=arch(i)||!!S(i).dl;return apView==='arch'?a:!a};
 const hasPdf=i=>!!(i.pdf||i.pdfAsset||BYTES[i.id]);
+/* Job costs tab: money spent to date on each job (ex GST). Spent = approved invoices (archived too) plus the earlier invoices from before the app, less credits. */
+function costsView(){hideViews();$('jcv').hidden=false;roles('costs');drawCosts();window.scrollTo(0,0)}
+function jobCosts(){const C={},get=j=>C[j]??={j,spent:0,M:0,L:0,O:0,C:0,wait:0,nWait:0,rej:0,n:0,last:'',mon:{},sup:{},before:0};
+  const add=(i,before)=>{const j=job(i);if(!j||j==='Needs Review')return;const c=get(j),a=amt(i),g=grpK(i);
+    c.spent+=a;c[g]+=a;c.n++;if(before)c.before+=a;if((i.d||'')>c.last)c.last=i.d||'';const m=(i.d||'').slice(0,7)||'No date';c.mon[m]=(c.mon[m]||0)+a;c.sup[i.s]=(c.sup[i.s]||0)+a};
+  HIST.forEach(i=>add(i,true));
+  INV.forEach(i=>{const s=S(i).s;if(s==='Approved')add(i,false);else if(s==='Rejected'){const j=job(i);if(j&&j!=='Needs Review')get(j).rej+=amt(i)}else{const j=job(i);if(j&&j!=='Needs Review'){const c=get(j);c.wait+=amt(i);c.nWait++}}});
+  JOBS.forEach(j=>get(j.no));return Object.values(C).sort((a,b)=>a.j.localeCompare(b.j))}
+function drawCosts(){const v=jobCosts(),T=k=>v.reduce((a,c)=>a+c[k],0),J=no=>JOBS.find(x=>x.no===no)||{};
+  $('jcv').innerHTML=`<div class="apsum"><div><h2 style="margin:0">Job costs to date</h2><p class="hnote" style="margin:4px 0 0">Ex GST. <b>Spent</b> is every approved invoice (archived ones too) plus your earlier invoices from before the app, less credits. <b>Waiting</b> is not approved yet. Rejected invoices are not counted.</p></div><div class="btns" style="margin:0">${DL?'<button class="btn" id="jcCsv">Download as spreadsheet</button>':''}</div></div>
+  <div class="scroll"><table class="aptab jctab"><thead><tr><th>Job</th><th>Site</th><th>PM</th><th class="num">Spent to date</th><th class="num">Materials</th><th class="num">Labour</th><th class="num">Hire &amp; services</th><th class="num">Credits</th><th class="num">Waiting approval</th><th>Last invoice</th></tr></thead><tbody>
+  ${v.map(c=>{const jj=J(c.j);return `<tr class="go" data-jc="${esc(c.j)}"><td><b>${esc(c.j)}</b>${jj.status&&jj.status!=='Active'?` <span class="pill">${esc(jj.status)}</span>`:''}</td><td>${esc(jj.site||'')}</td><td>${esc(jj.pm||'')}</td><td class="num"><b>${money(c.spent)}</b></td><td class="num">${c.M?money(c.M):''}</td><td class="num">${c.L?money(c.L):''}</td><td class="num">${c.O?money(c.O):''}</td><td class="num">${c.C?money(c.C):''}</td><td class="num">${c.wait?`${money(c.wait)} <small class="note">(${c.nWait})</small>`:''}</td><td>${c.last?ddmm(c.last):''}</td></tr>
+    <tr class="jcd" data-for="${esc(c.j)}" ${jcOpen.has(c.j)?'':'hidden'}><td colspan="10">${jcDetail(c)}</td></tr>`}).join('')}
+  </tbody><tfoot><tr><th colspan="3">All jobs</th><th class="num">${money(T('spent'))}</th><th class="num">${money(T('M'))}</th><th class="num">${money(T('L'))}</th><th class="num">${money(T('O'))}</th><th class="num">${money(T('C'))}</th><th class="num">${money(T('wait'))}</th><th></th></tr></tfoot></table></div>
+  <p class="note">Click a job to see it month by month and by supplier.</p>`;
+  const cs=$('jcCsv');if(cs)cs.onclick=async()=>{const rows=[['Job','Site','PM','Status','Spent to date (ex GST)','Materials','Labour','Hire & services','Credits','Waiting approval','Of which before the app','Last invoice']];
+    v.forEach(c=>{const jj=J(c.j);rows.push([c.j,jj.site||'',jj.pm||'',jj.status||'',c.spent,c.M,c.L,c.O,c.C,c.wait,c.before,c.last])});
+    const csv=rows.map(r=>r.map(x=>typeof x==='number'?x.toFixed(2):`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    try{await DL.save({filename:`Job costs to date ${todayISO()}.csv`,data:new Blob(['﻿'+csv],{type:'text/csv'})})}catch(e){}}}
+const jcOpen=new Set();
+function jcDetail(c){const dated=Object.keys(c.mon).filter(m=>m!=='No date').sort(),mons=[...dated].reverse().concat(c.mon['No date']?['No date']:[]),sups=Object.entries(c.sup).sort((a,b)=>b[1]-a[1]);let run=c.mon['No date']||0;const cum={};dated.forEach(m=>{run+=c.mon[m];cum[m]=run});
+  return `<div class="jcgrid"><div><h4>Month by month</h4><table class="mini"><thead><tr><th>Month</th><th class="num">Spent</th><th class="num">Running total</th></tr></thead><tbody>${mons.map(m=>{const [y,mo]=m.split('-');return `<tr><td>${mo?MON[+mo-1]+' '+y:m}</td><td class="num">${money(c.mon[m])}</td><td class="num">${cum[m]!=null?money(cum[m]):''}</td></tr>`}).join('')||'<tr><td colspan="3">Nothing yet</td></tr>'}</tbody></table></div>
+  <div><h4>By supplier</h4><table class="mini"><tbody>${sups.map(([s,a])=>`<tr><td>${esc(s)}</td><td class="num">${money(a)}</td></tr>`).join('')||'<tr><td>Nothing yet</td></tr>'}</tbody></table>${c.before?`<p class="note">${money(c.before)} of this is from earlier invoices before the app.</p>`:''}${c.rej?`<p class="note">${money(c.rej)} rejected, not counted.</p>`:''}</div></div>`}
+$('jcv').addEventListener('click',e=>{const r=e.target.closest('tr[data-jc]');if(!r)return;const j=r.dataset.jc;jcOpen.has(j)?jcOpen.delete(j):jcOpen.add(j);const d=$('jcv').querySelector(`tr[data-for="${CSS.escape(j)}"]`);if(d)d.hidden=!jcOpen.has(j)});
 /* Rejected tab: everything a PM rejected, by job, so admin can chase the supplier */
 function rejectedView(){hideViews();$('rjv').hidden=false;roles('rejected');drawRj();window.scrollTo(0,0)}
 function drawRj(){const v=INV.filter(i=>S(i).s==='Rejected'&&!arch(i)),by={};v.forEach(i=>(by[job(i)]??=[]).push(i));const js=Object.keys(by).sort(),open=v.filter(i=>!S(i).ch).length;
@@ -1080,7 +1108,7 @@ $('rjv').addEventListener('click',e=>{const b=e.target.closest('[data-rj]');if(!
   if(a==='chase'){setS(i,{ch:S(i).ch?'':todayISO()});roles(false);drawRj();roles('rejected');return}
   if(a==='back'){setS(i,{s:'Awaiting PM',nP:1,ps:0,ch:''});stats();roles('rejected');drawRj();return}
   setRole('admin');$('fSt').value='Rejected';list();show(i.id);if(a==='mail')setTimeout(()=>toMail(),60)});
-function approvedView(){$('rjv').hidden=true;$('dbv').hidden=true;$('home').hidden=true;['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true;$('apv').hidden=false;roles('approved');drawApv()}
+function approvedView(){$('rjv').hidden=true;$('jcv').hidden=true;$('dbv').hidden=true;$('home').hidden=true;['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true;$('apv').hidden=false;roles('approved');drawApv()}
 function drawApv(){
   {const mig=INV.filter(i=>S(i).s==='Approved'&&S(i).dl&&!arch(i));if(mig.length){mig.forEach(i=>{st[i.id]={...S(i),a:1}});save();stats();list()}}
   const inArch=i=>arch(i)||!!S(i).dl,allA=INV.filter(i=>S(i).s==='Approved'),nArch=allA.filter(inArch).length;
@@ -1162,9 +1190,9 @@ function pushSP(){const w={};for(const sp in SPI){const e=Object.entries(SPI[sp]
 function pushAll(){pushSettings();pushSt();pushUp();pushPL();pushSP()}
 const busyIn=id=>{const a=document.activeElement;return a&&$(id)&&$(id).contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
 let redrawLater=false;
-function refreshAll(){if(!REREAD)mergeDups();applyPL();setSub();stats();fill();roles(!$('home').hidden?true:!$('apv').hidden?'approved':!$('rjv').hidden?'rejected':!$('dbv').hidden?'db':false);list();
+function refreshAll(){if(!REREAD)mergeDups();applyPL();setSub();stats();fill();roles(!$('home').hidden?true:!$('apv').hidden?'approved':!$('rjv').hidden?'rejected':!$('jcv').hidden?'costs':!$('dbv').hidden?'db':false);list();
   if(!$('home').hidden&&!busyIn('home')){drawBackup();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
-  if(!$('apv').hidden)drawApv();if(!$('rjv').hidden)drawRj();if(!$('dbv').hidden&&!busyIn('dbv'))drawDB();
+  if(!$('apv').hidden)drawApv();if(!$('rjv').hidden)drawRj();if(!$('jcv').hidden)drawCosts();if(!$('dbv').hidden&&!busyIn('dbv'))drawDB();
   if(cur&&$('home').hidden){if(busyIn('det'))redrawLater=true;else{const c=byId(cur.id);if(c)show(c.id,true)}}}
 document.addEventListener('focusout',()=>{if(redrawLater){redrawLater=false;setTimeout(()=>{if(cur&&!busyIn('det'))show(cur.id,true)},50)}});
 function rec(prefix,snap){Object.keys(LW).filter(k=>k.startsWith(prefix)).forEach(k=>delete LW[k]);snap.docs.forEach(d=>{LW[prefix+d.id]=JSON.stringify(d.data())})}
@@ -1264,6 +1292,7 @@ loadBase().then(([d,s])=>{
   SUP=s.map(x=>({...x,...((savedS||[]).find(y=>y.name===x.name)||{})}));(savedS||[]).forEach(y=>{if(!SUP.some(x=>x.name===y.name))SUP.push(y)});
   d.forEach(i=>{i.L.forEach(l=>{if(l[5]==='check'&&l[9]<0)l[5]='down'});i.fl=i.L.filter(l=>l[5]==='check').length;i.dn=i.L.filter(l=>l[5]==='down').length});
   try{if(!localStorage.getItem('invFreshDone')){['invSt','invNew','invArch'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('invFresh','1');localStorage.setItem('invFreshDone','1');st={};added=[];ARCH=''}}catch(e){}
+  {const HC=[['Ozstrut','CN2963'],['Ozstrut','CN2955'],['F&CO','2664']];d.forEach(i=>{if(HC.some(([sp,n])=>i.s===sp&&i.n===n))i.cr=true})}
   BUILTIN=d;FRESH=SB?true:(()=>{try{return localStorage.getItem('invFresh')==='1'}catch(e){return false}})();
   d.forEach(i=>{i.L0=i.L.map(l=>l.slice())});added.forEach(i=>{i.L0=(i.L0||i.L).map(l=>l.slice())});
   if(FRESH){HIST=d;INV=[...added]}else{HIST=[];INV=[...added,...d]}
