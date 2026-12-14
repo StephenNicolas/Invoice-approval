@@ -870,7 +870,7 @@ function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localSto
 }
 let REREAD=0,CRSCAN=(()=>{try{return +localStorage.getItem('invCrScan')||0}catch(e){return 0}})();
 /* Once per database: look again at invoices already in the app (any status, approved too) and move credits and adjustments into their own section. Only the credit marking changes. */
-async function creditScan(){const V=1;if(CRSCAN>=V||REREAD||!window.pdfjsLib)return;CRSCAN=V;try{localStorage.setItem('invCrScan',V)}catch(e){}
+async function creditScan(){const V=2;if(CRSCAN>=V||REREAD||!window.pdfjsLib)return;CRSCAN=V;try{localStorage.setItem('invCrScan',V)}catch(e){}
   const todo=INV.filter(i=>i.up&&!i.cr&&hasPdf(i)),moved=[];
   for(const i0 of todo){try{const bytes=await pdfBytes(i0),doc=await pdfjsLib.getDocument({data:bytes,useSystemFonts:true}).promise,lay=await textOf(doc);
       const r=InvParser.parseInvoice(lay.text,i0.f||'',SUP,{});const i=INV.find(x=>x.id===i0.id);if(r.unreadable||!r.is_credit||!i||i.cr)continue;
@@ -1292,7 +1292,7 @@ loadBase().then(([d,s])=>{
   SUP=s.map(x=>({...x,...((savedS||[]).find(y=>y.name===x.name)||{})}));(savedS||[]).forEach(y=>{if(!SUP.some(x=>x.name===y.name))SUP.push(y)});
   d.forEach(i=>{i.L.forEach(l=>{if(l[5]==='check'&&l[9]<0)l[5]='down'});i.fl=i.L.filter(l=>l[5]==='check').length;i.dn=i.L.filter(l=>l[5]==='down').length});
   try{if(!localStorage.getItem('invFreshDone')){['invSt','invNew','invArch'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('invFresh','1');localStorage.setItem('invFreshDone','1');st={};added=[];ARCH=''}}catch(e){}
-  {const HC=[['Ozstrut','CN2963'],['Ozstrut','CN2955'],['F&CO','2664']];d.forEach(i=>{if(HC.some(([sp,n])=>i.s===sp&&i.n===n))i.cr=true})}
+  {const HC=[['Ozstrut','CN2963'],['Ozstrut','CN2955'],['F&CO','2664'],['Atom','2168'],['Atom','2169']];d.forEach(i=>{if(HC.some(([sp,n])=>i.s===sp&&i.n===n))i.cr=true})}
   BUILTIN=d;FRESH=SB?true:(()=>{try{return localStorage.getItem('invFresh')==='1'}catch(e){return false}})();
   d.forEach(i=>{i.L0=i.L.map(l=>l.slice())});added.forEach(i=>{i.L0=(i.L0||i.L).map(l=>l.slice())});
   if(FRESH){HIST=d;INV=[...added]}else{HIST=[];INV=[...added,...d]}
