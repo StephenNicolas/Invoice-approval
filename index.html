@@ -43,7 +43,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 </style>
 <header class="strip">
   <div class="brand"><img class="em" src="brand/emblem.png" alt=""><img class="wm" src="brand/wordmark.png" alt="Oxford Electrical Group"><div class="ttl"><h1>Invoice Approvals</h1><p id="sub">Oxford Electrical Group</p></div></div>
-  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><div class="role" role="group" aria-label="View as" id="roles"></div><button class="inst" id="inst" hidden></button><span id="who" hidden class="note" style="display:inline-flex;gap:8px;align-items:center"><span></span><button class="btn" id="signout" style="min-height:36px">Sign out</button></span></div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><div class="role" role="group" aria-label="View as" id="roles"></div><div class="gsearch" role="search"><input type="search" id="gQ" placeholder="Search all invoices" aria-label="Search all invoices" autocomplete="off" aria-controls="gRes" aria-expanded="false"><div id="gRes" class="gres" role="listbox" hidden></div></div><button class="inst" id="inst" hidden></button><span id="who" hidden class="note" style="display:inline-flex;gap:8px;align-items:center"><span></span><button class="btn" id="signout" style="min-height:36px">Sign out</button></span></div>
 </header>
 
 <style>
@@ -123,6 +123,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .jctab tfoot th{border-top:2px solid var(--ink);text-align:left}.jctab tfoot th.num{text-align:right}.jcd td{background:var(--zone)}.jcgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;padding:6px 4px}.jcgrid h4{margin:4px 0 6px}table.mini{border-collapse:collapse;width:100%;font-size:14px}table.mini td,table.mini th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}table.mini .num{text-align:right}
 .jc .spent{font-size:15px;margin:6px 0 2px}.jc .spent b{font-size:18px;color:#16794b}
 .rjact{white-space:nowrap}.rjact .btn{min-height:36px;font-size:14px;padding:0 10px;margin:2px}.rjjob{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.gsearch{position:relative;flex:1 1 220px;max-width:340px}.gsearch input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:99px;padding:0 16px;font:15px Inter,system-ui,sans-serif;background:var(--card,#fff);color:var(--ink)}.gres{position:absolute;top:48px;right:0;width:min(560px,92vw);max-height:70vh;overflow:auto;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.18);z-index:30}.gres button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 12px;font:14px Inter,system-ui,sans-serif;color:var(--ink);cursor:pointer}.gres button:hover,.gres button:focus{background:var(--zone);outline:none}.gres .gr{color:var(--mute);white-space:nowrap}
 .stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
 .apview{display:flex;gap:8px;margin:0 0 10px}.apview button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card,#fff);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}.apview button small{font-weight:500;color:var(--mute)}.apview button[aria-pressed="true"]{background:#16794b;color:#fff;border-color:#16794b}.apview button[aria-pressed="true"] small{color:#dfe9dd}
 .aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
@@ -145,7 +146,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
   <label class="chk"><input type="checkbox" id="fFlag"> Price rises only</label>
   <label class="chk"><input type="checkbox" id="fAlt"> Cheaper elsewhere</label>
   <label class="chk"><input type="checkbox" id="fArch"> Show archived</label>
-  <input type="search" id="fQ" placeholder="Search invoice no., product or code" aria-label="Search">
+  <input type="search" id="fQ" placeholder="Search number, supplier, PO, product, amount" aria-label="Search">
 </div>
 
 <style>
@@ -315,10 +316,24 @@ function fill(){
   $('fSup').innerHTML='<option value="">All suppliers</option>'+[...new Set(INV.map(i=>i.s))].sort().map(s=>`<option>${esc(s)}</option>`).join('');
   $('fJob').value=keep[0];$('fSup').value=keep[1];
 }
+function srchText(i){const s=S(i)||{};return [i.n,i.s,job(i),poOf(i),i.f||'',s.pc||'',s.nA&&typeof s.nA==='string'?s.nA:'',s.an||'',i.sub!=null?i.sub.toFixed(2):'',i.tot!=null?i.tot.toFixed(2):'',ddmm(i.d),...(i.L||[]).map(l=>l[0]+' '+l[1])].join(' ').toLowerCase()}
+/* Search all invoices, from any tab: every status, the archive, and the earlier invoices from before the app */
+function gSearch(q){q=q.trim().toLowerCase();if(q.length<2)return [];const words=q.split(/\s+/),hit=i=>{const t=srchText(i);return words.every(w=>t.includes(w.replace(/^\$/,'').replace(/,/g,'')))};
+  const a=INV.filter(hit).map(i=>({i,old:false})),b=HIST.filter(hit).map(i=>({i,old:true}));
+  return a.concat(b).sort((x,y)=>(y.i.d||'').localeCompare(x.i.d||'')).slice(0,40)}
+function gStatus(r){if(r.old)return '<span class="pill">Earlier invoice</span>';const s=S(r.i).s,ar=arch(r.i)||S(r.i).dl;return `<span class="pill ${s==='Approved'?'ok':s==='Rejected'?'bad':s==='Awaiting PM'?'dn':'new'}">${esc(s)}${s==='Approved'&&ar?' · archived':''}</span>`}
+function gDraw(){const q=$('gQ').value,v=gSearch(q),box=$('gRes');
+  if(q.trim().length<2){box.hidden=true;$('gQ').setAttribute('aria-expanded','false');return}
+  box.innerHTML=v.length?v.map((r,k)=>`<button role="option" data-g="${k}" ${r.old?'data-old="1"':''}><span class="gl"><b>${esc(r.i.cr?'Credit '+r.i.n:r.i.n)}</b> · ${esc(r.i.s)} · ${esc(job(r.i))}${poOf(r.i)?' · PO '+esc(poOf(r.i)):''}</span><span class="gr">${ddmm(r.i.d)} · ${money(amt(r.i))} ${gStatus(r)}</span></button>`).join('')+(v.length===40?'<p class="note" style="padding:8px 12px;margin:0">Showing the 40 most recent matches. Type more to narrow it down.</p>':''):'<p class="note" style="padding:10px 12px;margin:0">No invoices match.</p>';
+  box.hidden=false;$('gQ').setAttribute('aria-expanded','true');box._v=v}
+function gOpen(r){$('gRes').hidden=true;$('gQ').setAttribute('aria-expanded','false');const i=r.i;
+  if(r.old){const d=document.createElement('dialog');d.className='dupdlg';d.style.borderTopColor='#16794b';d.innerHTML=`<h2 style="color:var(--ink)">${esc(i.s)} ${esc(i.cr?'credit '+i.n:i.n)}</h2><p>Dated ${ddmm(i.d)} · Job ${esc(job(i))} · <b>${money(amt(i))}</b> ex GST</p>${(i.L||[]).length?`<table class="mini"><tbody>${i.L.slice(0,30).map(l=>`<tr><td>${esc(l[0]||'')}</td><td>${esc(l[1]||'')}</td><td class="num">${l[2]??''}</td><td class="num">${l[3]!=null?money(l[3]):''}</td></tr>`).join('')}</tbody></table>`:''}<p class="note">One of your earlier invoices from before the app. It is kept for price checks and job costs.</p><div class="btns"><button class="btn pri">Close</button></div>`;document.body.appendChild(d);d.querySelector('button').onclick=()=>{d.close();d.remove()};d.showModal();return}setRole(role==='pm'&&jobPM(i)===pmName?'pm':'admin',pmName);$('fJob').value='';$('fSup').value='';$('fSt').value='*';$('fArch').checked=true;$('fFlag').checked=false;$('fAlt').checked=false;$('fQ').value=i.n;
+  COLL.delete(job(i));saveColl();list();show(i.id);
+  setTimeout(()=>{const el=$('list').querySelector(`.inv[data-id="${CSS.escape(i.id)}"]`);if(el)el.scrollIntoView({block:'center'})},50)}
 function filtered(){
-  const j=$('fJob').value,s=$('fSup').value,t=$('fSt').value,f=$('fFlag').checked,sa=$('fArch').checked,q=$('fQ').value.trim().toLowerCase();
+  const j=$('fJob').value,s=$('fSup').value,q=$('fQ').value.trim().toLowerCase(),t=q&&!$('fSt').value?'*':$('fSt').value,f=$('fFlag').checked,sa=$('fArch').checked||!!q;
   const mine=role==='pm'&&pmName,ty=$('fType').value;
-  return INV.filter(i=>(!ty||(ty==='C'?!!i.cr:!i.cr&&kind(i)===ty))&&(sa||!arch(i))&&(!mine||jobPM(i)===pmName)&&(!j||job(i)===j)&&(!s||i.s===s)&&(t==='*'||(t?S(i).s===t:S(i).s!=='Approved'&&S(i).s!=='Rejected'))&&(!f||i.fl)&&(!$('fAlt').checked||i.sv>0)&&(!q||(i.n+' '+i.L.map(l=>l[0]+' '+l[1]).join(' ')).toLowerCase().includes(q)));
+  return INV.filter(i=>(!ty||(ty==='C'?!!i.cr:!i.cr&&kind(i)===ty))&&(sa||!arch(i))&&(!mine||jobPM(i)===pmName)&&(!j||job(i)===j)&&(!s||i.s===s)&&(t==='*'||(t?S(i).s===t:S(i).s!=='Approved'&&S(i).s!=='Rejected'))&&(!f||i.fl)&&(!$('fAlt').checked||i.sv>0)&&(!q||srchText(i).includes(q)));
 }
 /* Admin tracker: what is waiting for a PM, what came back approved or rejected */
 function board(){
@@ -659,6 +674,11 @@ function roles(on){
   const nA=INV.filter(i=>S(i).nA).length,nRj=INV.filter(i=>S(i).s==='Rejected'&&!arch(i)&&!S(i).ch).length;
   $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['rejected','Rejected'],['costs','Job costs'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='rejected'&&nRj?`<span class="cnt" title="${nRj} rejected invoices to chase">${nRj}</span>`:''}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices on their jobs">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
 }
+$('gQ').addEventListener('input',()=>gDraw());$('gQ').addEventListener('focus',()=>gDraw());
+$('gQ').addEventListener('keydown',e=>{const box=$('gRes');if(e.key==='Escape'){box.hidden=true;$('gQ').blur()}if(e.key==='ArrowDown'){const f=box.querySelector('button');if(f){e.preventDefault();f.focus()}}if(e.key==='Enter'){const v=box._v||[];if(v.length){e.preventDefault();gOpen(v[0])}}});
+$('gRes').addEventListener('click',e=>{const b=e.target.closest('button[data-g]');if(b)gOpen(($('gRes')._v||[])[+b.dataset.g])});
+$('gRes').addEventListener('keydown',e=>{const b=e.target.closest('button');if(!b)return;if(e.key==='ArrowDown'&&b.nextElementSibling){e.preventDefault();b.nextElementSibling.focus()}if(e.key==='ArrowUp'){e.preventDefault();(b.previousElementSibling||$('gQ')).focus()}if(e.key==='Escape'){$('gRes').hidden=true;$('gQ').focus()}});
+document.addEventListener('click',e=>{if(!e.target.closest('.gsearch'))$('gRes').hidden=true});
 $('roles').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r;if(r==='home')home(true);else if(r==='approved')approvedView();else if(r==='rejected')rejectedView();else if(r==='costs')costsView();else if(r==='db')dbView();else if(r==='admin')setRole('admin');else setRole('pm',r.slice(3))};
 function setRole(r,name){role=r;{const w=$('dropWrap');if(w)w.hidden=r!=='admin'}if(r==='pm')pmName=name??pmName;home(false);roles(false);list();
   if(cur&&role==='pm'&&pmName&&jobPM(cur)!==pmName){const f=filtered();cur=null;$('det').innerHTML=`<p class="empty">${f.length?'Pick an invoice on the left.':''}</p>`;if(f.length)show((f.find(i=>S(i).s==='Awaiting PM')||f[0]).id,true)}
