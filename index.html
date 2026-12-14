@@ -120,6 +120,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .mrow{margin:0 0 8px}.mrow label,.mlab{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);margin:8px 0}.mrow select,.mlab input,.mlab textarea{font:15px Inter,system-ui,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;background:var(--card,#fff)}.mlab textarea{min-height:200px;line-height:1.45}
 .poin{font:15px Inter,system-ui,sans-serif;min-height:36px;width:11em;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card,#fff);color:var(--ink);text-transform:uppercase}.pill.po{background:light-dark(#e6eefb,#1b2a44);color:light-dark(#1d4f91,#bcd4ff)}.pill.addpo{background:transparent;border:1px dashed var(--line);color:var(--mute);cursor:pointer}
 .dupdlg{max-width:560px;border:0;border-top:8px solid #d1242f;border-radius:14px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--card,#fff)}.dupdlg h2{color:#b3141c;margin:0 0 8px}.dupdlg ul{padding-left:18px}.dupdlg li{margin:0 0 10px}.dupdlg::backdrop{background:rgba(0,0,0,.45)}
+.rjact{white-space:nowrap}.rjact .btn{min-height:36px;font-size:14px;padding:0 10px;margin:2px}.rjjob{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
 .apview{display:flex;gap:8px;margin:0 0 10px}.apview button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card,#fff);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}.apview button small{font-weight:500;color:var(--mute)}.apview button[aria-pressed="true"]{background:#16794b;color:#fff;border-color:#16794b}.apview button[aria-pressed="true"] small{color:#dfe9dd}
 .aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
@@ -130,13 +131,14 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
   <div class="jtabs" id="apTabs" role="tablist" aria-label="Job"></div>
   <div id="apBody"></div>
 </section>
+<section id="rjv" hidden style="padding:20px max(4vw,16px) 48px"></section>
 <section id="dbv" hidden style="padding:20px max(4vw,16px) 48px"></section>
 <section class="stats" id="stats" aria-label="Summary"></section>
 <div class="filters">
   <select id="fJob" aria-label="Job"></select>
   <select id="fSup" aria-label="Supplier"></select>
   <select id="fType" aria-label="Type"><option value="">All types</option><option value="M">Materials</option><option value="L">Labour</option><option value="O">Hire &amp; services</option><option value="C">Credits &amp; adjustments</option></select>
-  <select id="fSt" aria-label="Status"><option value="">Every status</option><option>New</option><option>Awaiting PM</option><option>Approved</option><option>Rejected</option></select>
+  <select id="fSt" aria-label="Status"><option value="">Still to approve</option><option>New</option><option>Awaiting PM</option><option>Approved</option><option>Rejected</option><option value="*">Every status</option></select>
   <label class="chk"><input type="checkbox" id="fFlag"> Price rises only</label>
   <label class="chk"><input type="checkbox" id="fAlt"> Cheaper elsewhere</label>
   <label class="chk"><input type="checkbox" id="fArch"> Show archived</label>
@@ -154,7 +156,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .log li{padding:8px 10px;border-radius:8px;background:var(--zone);margin-top:6px;cursor:pointer}
 .log li.err{background:var(--new);cursor:default}
 .job>summary{list-style:none;cursor:pointer;padding:12px 16px;background:var(--ink);color:var(--bg);display:flex;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:2}
-.job>summary h2{font-size:18px}.job>summary small{opacity:.8}
+.job>summary h2{font-size:18px;display:flex;align-items:center;gap:8px}.job>summary h2::before{content:'';width:0;height:0;border:6px solid transparent;border-top:8px solid currentColor;margin-top:6px;transition:transform .15s}.job:not([open])>summary h2::before{transform:rotate(-90deg);margin-top:0}.colbar{display:flex;gap:8px;padding:8px;flex-wrap:wrap}.colbar .btn{min-height:36px;font-size:14px}.job>summary small{opacity:.8}
 .sup>summary{list-style:none;cursor:pointer;padding:10px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;font-weight:600;background:var(--zone)}
 .sup>summary small{font-weight:400;color:var(--mute)}
 summary::-webkit-details-marker{display:none}
@@ -313,7 +315,7 @@ function fill(){
 function filtered(){
   const j=$('fJob').value,s=$('fSup').value,t=$('fSt').value,f=$('fFlag').checked,sa=$('fArch').checked,q=$('fQ').value.trim().toLowerCase();
   const mine=role==='pm'&&pmName,ty=$('fType').value;
-  return INV.filter(i=>(!ty||(ty==='C'?!!i.cr:!i.cr&&kind(i)===ty))&&(sa||!arch(i))&&(!mine||jobPM(i)===pmName)&&(!j||job(i)===j)&&(!s||i.s===s)&&(!t||S(i).s===t)&&(!f||i.fl)&&(!$('fAlt').checked||i.sv>0)&&(!q||(i.n+' '+i.L.map(l=>l[0]+' '+l[1]).join(' ')).toLowerCase().includes(q)));
+  return INV.filter(i=>(!ty||(ty==='C'?!!i.cr:!i.cr&&kind(i)===ty))&&(sa||!arch(i))&&(!mine||jobPM(i)===pmName)&&(!j||job(i)===j)&&(!s||i.s===s)&&(t==='*'||(t?S(i).s===t:S(i).s!=='Approved'&&S(i).s!=='Rejected'))&&(!f||i.fl)&&(!$('fAlt').checked||i.sv>0)&&(!q||(i.n+' '+i.L.map(l=>l[0]+' '+l[1]).join(' ')).toLowerCase().includes(q)));
 }
 /* Admin tracker: what is waiting for a PM, what came back approved or rejected */
 function board(){
@@ -331,16 +333,17 @@ function board(){
     <button class="bd no" data-st="Rejected" aria-pressed="${t==='Rejected'}"><b>${rej.length}</b>rejected${nA(rej)?`<span class="newb">${nA(rej)} new</span>`:''}<small>${rej.length?'Read the PM comment and chase the supplier':'None rejected'}</small></button>
     ${nA(L)?'<button class="btn" id="seenAll">Mark all as seen</button>':''}`;
 }
+const COLL=new Set((()=>{try{return JSON.parse(localStorage.getItem('invColl')||'[]')}catch(e){return []}})()),saveColl=()=>{try{localStorage.setItem('invColl',JSON.stringify([...COLL]))}catch(e){}};
 function list(){
   board();
   const rows=filtered(),by={};
   rows.forEach(i=>(((by[job(i)]??={})[grpK(i)]??={})[i.s]??=[]).push(i));
   const js=Object.keys(by).sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b));
-  if(!js.length){$('list').innerHTML=role==='pm'&&pmName&&!JOBS.some(j=>j.pm===pmName)?`<p class="empty">No jobs are assigned to ${esc(pmName)} yet. On the Home page, press Edit on a job and pick ${esc(pmName)} as its project manager.</p>`:'<p class="empty">No invoices match. Try "Every status" or clear the search.</p>';return}
-  $('list').innerHTML=js.map(j=>{
+  if(!js.length){$('list').innerHTML=role==='pm'&&pmName&&!JOBS.some(j=>j.pm===pmName)?`<p class="empty">No jobs are assigned to ${esc(pmName)} yet. On the Home page, press Edit on a job and pick ${esc(pmName)} as its project manager.</p>`:'<p class="empty">Nothing waiting here. Approved invoices are in the Approved tab and rejected ones in the Rejected tab. To see everything, pick "Every status".</p>';return}
+  $('list').innerHTML=(js.length>1?`<div class="colbar"><button class="btn" data-coll="all">Collapse all jobs</button><button class="btn" data-coll="none">Expand all</button></div>`:'')+js.map(j=>{
     const all=Object.values(by[j]).flatMap(t=>Object.values(t).flat());
     const tot=all.reduce((a,i)=>a+amt(i),0),fl=all.reduce((a,i)=>a+i.fl,0);
-    return `<details class="job" open><summary><h2>${esc(j)}${jobNew(j)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j)} new</span>`:''}</h2><small>${all.length} inv · ${money(tot)}${fl?` · ${fl} rise${fl>1?'s':''}`:''}</small></summary>`+
+    return `<details class="job" data-job="${esc(j)}" ${COLL.has(j)?'':'open'}><summary><h2>${esc(j)}${jobNew(j)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j)} new</span>`:''}</h2><small>${all.length} inv · ${money(tot)}${fl?` · ${fl} rise${fl>1?'s':''}`:''}</small></summary>`+
       KG.filter(k=>by[j][k]).map(k=>{const T=by[j][k],tv=Object.values(T).flat();return `<div class="kh k${k}">${KN[k]}<small>${tv.length} · ${money(tv.reduce((a,i)=>a+amt(i),0))}</small></div>`+Object.keys(T).sort().map(s=>{const v=T[s],t=v.reduce((a,i)=>a+amt(i),0),f=v.reduce((a,i)=>a+i.fl,0);
         return `<details class="sup" open><summary>${esc(s)}<small>${v.length} · ${money(t)}${f?` <span class="pill bad">${f}</span>`:''}</small></summary>`+
         v.map(i=>`<button class="inv" data-id="${esc(i.id)}" ${cur&&cur.id===i.id?'aria-current="true"':''}><span class="dot ${S(i).s.split(' ')[0]}" title="${esc(S(i).s)}"></span><span>${esc(i.cr?'Credit '+i.n:i.n)}${poOf(i)?` <span class="pill po" title="PO number">PO ${esc(poOf(i))}</span>`:(i.up?' <span class="pill addpo" data-addpo="1" title="No PO number yet: click to add one">+ PO</span>':'')}${i.up?' <span class="pill dn">just added</span>':''}${dupOf(i)?` <span class="pill dup" title="${esc(dupOf(i).why)}">${dupOf(i).exact?'double-up':'double-up?'}</span>`:''}${arch(i)?' <span class="pill" style="background:var(--line)">archived</span>':''}</span><span class="num">${money(amt(i))}</span><span class="sub">${ddmm(i.d)} · <span class="pill st-${S(i).s.split(' ')[0]}">${esc(S(i).s==="Awaiting PM"&&jobPM(i)?"Waiting for "+jobPM(i).split(" ")[0]:S(i).s)}</span>${(role==='admin'&&S(i).nA)||(role==='pm'&&S(i).nP&&S(i).s==='Awaiting PM')?' <span class="pill bad">new</span>':''}${i.fl?` · <span class="pill bad">${i.fl} price rise${i.fl>1?'s':''}</span>`:''}${i.dn?` · <span class="pill dn">${i.dn} cheaper</span>`:''}</span></button>`).join('')+'</details>'}).join('')}).join('')+'</details>';
@@ -649,11 +652,11 @@ const newJ=i=>!!i.up&&!arch(i)&&!(st[i.id]&&st[i.id].ps)&&S(i).s!=='Approved'&&S
 const jobNew=no=>INV.filter(i=>job(i)===no&&newJ(i)).length;
 const pmNew=n=>INV.filter(i=>!arch(i)&&jobPM(i)===n&&((S(i).s==='Awaiting PM'&&S(i).nP)||newJ(i))).length;
 function roles(on){
-  const cur=on===true?'home':on==='approved'?'approved':on==='db'?'db':role==='pm'?'pm:'+pmName:'admin';
-  const nA=INV.filter(i=>S(i).nA).length;
-  $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices on their jobs">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
+  const cur=on===true?'home':on==='approved'?'approved':on==='rejected'?'rejected':on==='db'?'db':role==='pm'?'pm:'+pmName:'admin';
+  const nA=INV.filter(i=>S(i).nA).length,nRj=INV.filter(i=>S(i).s==='Rejected'&&!arch(i)&&!S(i).ch).length;
+  $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['rejected','Rejected'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='rejected'&&nRj?`<span class="cnt" title="${nRj} rejected invoices to chase">${nRj}</span>`:''}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices on their jobs">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
 }
-$('roles').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r;if(r==='home')home(true);else if(r==='approved')approvedView();else if(r==='db')dbView();else if(r==='admin')setRole('admin');else setRole('pm',r.slice(3))};
+$('roles').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r;if(r==='home')home(true);else if(r==='approved')approvedView();else if(r==='rejected')rejectedView();else if(r==='db')dbView();else if(r==='admin')setRole('admin');else setRole('pm',r.slice(3))};
 function setRole(r,name){role=r;{const w=$('dropWrap');if(w)w.hidden=r!=='admin'}if(r==='pm')pmName=name??pmName;home(false);roles(false);list();
   if(cur&&role==='pm'&&pmName&&jobPM(cur)!==pmName){const f=filtered();cur=null;$('det').innerHTML=`<p class="empty">${f.length?'Pick an invoice on the left.':''}</p>`;if(f.length)show((f.find(i=>S(i).s==='Awaiting PM')||f[0]).id,true)}
   else if(cur)show(cur.id)}
@@ -661,7 +664,7 @@ function setRole(r,name){role=r;{const w=$('dropWrap');if(w)w.hidden=r!=='admin'
 const saveSet=()=>{try{localStorage.setItem('invJobRen',JSON.stringify(JREN));localStorage.setItem('invPMs',JSON.stringify(PMS));localStorage.setItem('invPMmail',JSON.stringify(PMMAIL));localStorage.setItem('invJobs',JSON.stringify(JOBS));localStorage.setItem('invSups',JSON.stringify(SUP))}catch(e){}if(typeof pushSettings==='function')pushSettings()};
 function supEmail(i){const s=SUP.find(x=>x.name===i.s);return (s&&s.email)||i.e||''}
 function home(on){
-  $('apv').hidden=true;$('dbv').hidden=true;
+  $('apv').hidden=true;$('dbv').hidden=true;$('rjv').hidden=true;
   $('home').hidden=!on;['stats','mainv'].forEach(k=>$(k).hidden=on);document.querySelector('.filters').hidden=on;
   roles(on);if(on){drawPack();drawBackup();drawReread();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
 }
@@ -991,7 +994,7 @@ $('dbv').addEventListener('click',e=>{const t=e.target;
 let dbTab='list';
 /* ---- Price list tab: the database itself ---- */
 let dbQ='',dbOnly=false,dbAdd=false,dbPage=0;
-function hideViews(){['home','apv','dbv'].forEach(k=>$(k).hidden=true);['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true}
+function hideViews(){['home','apv','dbv','rjv'].forEach(k=>$(k).hidden=true);['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true}
 function dbView(){hideViews();$('dbv').hidden=false;roles('db');drawDB();window.scrollTo(0,0)}
 function drawDB(){
   const b=$('dbv'),tabs=`<div class="jtabs" role="tablist"><button data-dbtab="list" aria-pressed="${dbTab==='list'}">Our price list</button><button data-dbtab="cmp" aria-pressed="${dbTab==='cmp'}">Compare suppliers</button></div>`;
@@ -1067,7 +1070,17 @@ async function makeZip(v,label,n,b){
 let apJob='',apView='cur',apFlash='';const apSel=new Set();
 const apIn=i=>{const a=arch(i)||!!S(i).dl;return apView==='arch'?a:!a};
 const hasPdf=i=>!!(i.pdf||i.pdfAsset||BYTES[i.id]);
-function approvedView(){$('dbv').hidden=true;$('home').hidden=true;['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true;$('apv').hidden=false;roles('approved');drawApv()}
+/* Rejected tab: everything a PM rejected, by job, so admin can chase the supplier */
+function rejectedView(){hideViews();$('rjv').hidden=false;roles('rejected');drawRj();window.scrollTo(0,0)}
+function drawRj(){const v=INV.filter(i=>S(i).s==='Rejected'&&!arch(i)),by={};v.forEach(i=>(by[job(i)]??=[]).push(i));const js=Object.keys(by).sort(),open=v.filter(i=>!S(i).ch).length;
+  $('rjv').innerHTML=`<h2 style="margin:0 0 4px">Rejected invoices</h2><p class="hnote">${v.length?`${v.length} rejected · ${open} still to chase. Email the supplier, then mark it chased. When a corrected invoice is needed, drop the new PDF on the Admin page.`:'Nothing rejected. When a PM rejects an invoice it shows here so it can be chased.'}</p>`+
+  js.map(j=>`<details class="job rjjob" data-job="${esc(j)}" open><summary><h2>${esc(j)}</h2><small>${by[j].length} · ${money(by[j].reduce((a,i)=>a+amt(i),0))}</small></summary><div class="scroll"><table class="aptab"><thead><tr><th>Date</th><th>Supplier</th><th>Invoice</th><th>PO</th><th class="num">Ex GST</th><th>Rejected by</th><th>Reason</th><th>Chased</th><th></th></tr></thead><tbody>${by[j].sort((a,b)=>(S(b).at||'').localeCompare(S(a).at||'')).map(i=>{const s=S(i);return `<tr data-id="${esc(i.id)}"><td class="num">${ddmm(i.d)}</td><td>${esc(i.s)}</td><td>${esc(i.n)}</td><td>${esc(poOf(i))}</td><td class="num">${money(amt(i))}</td><td>${esc(s.by||'')}${s.at?'<br><small class="note">'+ddmm(s.at)+'</small>':''}</td><td>${esc(s.pc||'')}</td><td>${s.ch?`<span class="pill ok">Chased ${ddmm(s.ch)}</span>`:'<span class="pill bad">To chase</span>'}</td>
+    <td class="rjact"><button class="btn" data-rj="open">Open</button><button class="btn pri" data-rj="mail">Email supplier</button><button class="btn" data-rj="chase">${s.ch?'Not chased':'Mark chased'}</button><button class="btn" data-rj="back">Send back to PM</button></td></tr>`}).join('')}</tbody></table></div></details>`).join('')}
+$('rjv').addEventListener('click',e=>{const b=e.target.closest('[data-rj]');if(!b)return;const id=b.closest('tr').dataset.id,i=INV.find(x=>x.id===id);if(!i)return;const a=b.dataset.rj;
+  if(a==='chase'){setS(i,{ch:S(i).ch?'':todayISO()});roles(false);drawRj();roles('rejected');return}
+  if(a==='back'){setS(i,{s:'Awaiting PM',nP:1,ps:0,ch:''});stats();roles('rejected');drawRj();return}
+  setRole('admin');$('fSt').value='Rejected';list();show(i.id);if(a==='mail')setTimeout(()=>toMail(),60)});
+function approvedView(){$('rjv').hidden=true;$('dbv').hidden=true;$('home').hidden=true;['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true;$('apv').hidden=false;roles('approved');drawApv()}
 function drawApv(){
   {const mig=INV.filter(i=>S(i).s==='Approved'&&S(i).dl&&!arch(i));if(mig.length){mig.forEach(i=>{st[i.id]={...S(i),a:1}});save();stats();list()}}
   const inArch=i=>arch(i)||!!S(i).dl,allA=INV.filter(i=>S(i).s==='Approved'),nArch=allA.filter(inArch).length;
@@ -1127,7 +1140,8 @@ $('sups').oninput=e=>{const inp=e.target.closest('input');if(!inp)return;const s
 $('addSup').onclick=()=>{const tr=document.createElement('tr');tr.innerHTML='<td><input placeholder="Supplier name" id="nsn"></td><td colspan="4"><button class="btn pri" id="nsa">Add</button></td>';$('sups').prepend(tr);$('nsn').focus();
   $('nsa').onclick=()=>{const n=$('nsn').value.trim();if(!n||SUP.some(x=>x.name.toLowerCase()===n.toLowerCase()))return;SUP.push({name:n,keys:[n.toLowerCase()],abn:'',email:'',phone:'',contact:''});saveSet();drawSups()}};
 ['fJob','fSup','fType','fSt','fFlag','fAlt','fArch'].forEach(k=>$(k).onchange=list);$('fQ').oninput=list;
-$('list').onclick=e=>{const b=e.target.closest('.inv');if(b){show(b.dataset.id);if(e.target.closest('[data-addpo]'))setTimeout(()=>{const p=$('setPO');if(p){p.scrollIntoView({block:'center'});p.focus()}},50)}};
+$('list').addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.job'))return;d.open?COLL.delete(d.dataset.job):COLL.add(d.dataset.job);saveColl()},true);
+$('list').onclick=e=>{const cb=e.target.closest('[data-coll]');if(cb){$('list').querySelectorAll('details.job').forEach(d=>{d.open=cb.dataset.coll==='none'});return}const b=e.target.closest('.inv');if(b){show(b.dataset.id);if(e.target.closest('[data-addpo]'))setTimeout(()=>{const p=$('setPO');if(p){p.scrollIntoView({block:'center'});p.focus()}},50)}};
 $('board').onclick=e=>{const al=e.target.closest('[data-alt]');if(al){$('fAlt').checked=!$('fAlt').checked;$('fSt').value='';list();const f=filtered();if(f.length&&$('fAlt').checked)show(f.sort((a,b)=>b.sv-a.sv)[0].id);return}
   const c=e.target.closest('[data-st]');if(c){const v=c.dataset.st;$('fSt').value=$('fSt').value===v?'':v;if(v==='Approved'&&$('fSt').value)$('fJob').value='';list();const f=filtered().filter(i=>v!=='Approved'||S(i).at);if(f.length&&$('fSt').value)show((f.find(i=>S(i).nA)||f[0]).id);return}
   if(e.target.closest('#seenAll')){INV.forEach(i=>{if(st[i.id]&&st[i.id].nA)st[i.id].nA=0});save();roles(false);list()}};
@@ -1148,9 +1162,9 @@ function pushSP(){const w={};for(const sp in SPI){const e=Object.entries(SPI[sp]
 function pushAll(){pushSettings();pushSt();pushUp();pushPL();pushSP()}
 const busyIn=id=>{const a=document.activeElement;return a&&$(id)&&$(id).contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
 let redrawLater=false;
-function refreshAll(){if(!REREAD)mergeDups();applyPL();setSub();stats();fill();roles(!$('home').hidden?true:!$('apv').hidden?'approved':!$('dbv').hidden?'db':false);list();
+function refreshAll(){if(!REREAD)mergeDups();applyPL();setSub();stats();fill();roles(!$('home').hidden?true:!$('apv').hidden?'approved':!$('rjv').hidden?'rejected':!$('dbv').hidden?'db':false);list();
   if(!$('home').hidden&&!busyIn('home')){drawBackup();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
-  if(!$('apv').hidden)drawApv();if(!$('dbv').hidden&&!busyIn('dbv'))drawDB();
+  if(!$('apv').hidden)drawApv();if(!$('rjv').hidden)drawRj();if(!$('dbv').hidden&&!busyIn('dbv'))drawDB();
   if(cur&&$('home').hidden){if(busyIn('det'))redrawLater=true;else{const c=byId(cur.id);if(c)show(c.id,true)}}}
 document.addEventListener('focusout',()=>{if(redrawLater){redrawLater=false;setTimeout(()=>{if(cur&&!busyIn('det'))show(cur.id,true)},50)}});
 function rec(prefix,snap){Object.keys(LW).filter(k=>k.startsWith(prefix)).forEach(k=>delete LW[k]);snap.docs.forEach(d=>{LW[prefix+d.id]=JSON.stringify(d.data())})}
