@@ -119,6 +119,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .pill.dup{background:#d1242f;color:#fff}.warn.dupw{background:light-dark(#fde2e2,#3b1416);color:light-dark(#8a1219,#ffc9cc);border-left:5px solid #d1242f}
 .mrow{margin:0 0 8px}.mrow label,.mlab{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);margin:8px 0}.mrow select,.mlab input,.mlab textarea{font:15px Inter,system-ui,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;background:var(--card,#fff)}.mlab textarea{min-height:200px;line-height:1.45}
 .poin{font:15px Inter,system-ui,sans-serif;min-height:36px;width:11em;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card,#fff);color:var(--ink);text-transform:uppercase}.pill.po{background:light-dark(#e6eefb,#1b2a44);color:light-dark(#1d4f91,#bcd4ff)}.pill.addpo{background:transparent;border:1px dashed var(--line);color:var(--mute);cursor:pointer}
+.dupdlg{max-width:560px;border:0;border-top:8px solid #d1242f;border-radius:14px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--card,#fff)}.dupdlg h2{color:#b3141c;margin:0 0 8px}.dupdlg ul{padding-left:18px}.dupdlg li{margin:0 0 10px}.dupdlg::backdrop{background:rgba(0,0,0,.45)}
 .stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
 .apview{display:flex;gap:8px;margin:0 0 10px}.apview button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card,#fff);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}.apview button small{font-weight:500;color:var(--mute)}.apview button[aria-pressed="true"]{background:#16794b;color:#fff;border-color:#16794b}.apview button[aria-pressed="true"] small{color:#dfe9dd}
 .aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
@@ -583,7 +584,7 @@ function flagAgainstHistory(rec){
   });
   delete rec.lines;rec.fl=rec.L.filter(l=>l[5]==='check').length;rec.dn=rec.L.filter(l=>l[5]==='down').length;return rec;
 }
-async function handle(files,target,opts){const forced=opts&&opts.redo;
+async function handle(files,target,opts){const forced=opts&&opts.redo,blocked=[];
   const log=$('log');let lastId=null;
   for(const f of files){
     const li=document.createElement('li');li.textContent='Reading '+f.name+'…';log.prepend(li);
@@ -598,7 +599,13 @@ async function handle(files,target,opts){const forced=opts&&opts.redo;
       if(target&&(r.unreadable||(r.invoice_no===target.n))){BYTES[target.id]=bytes;DOCS[target.id]=doc;target.pdf=target.pdf||0;if(target.up)shareFile(target,bytes);li.textContent=`Opened ${f.name} on invoice ${target.n}.`;lastId=target.id;continue}
       const dup=!forced&&!r.unreadable&&INV.find(o=>sameNo(o.n,r.invoice_no)&&(!r.supplier||o.s===r.supplier||o.s==='Unknown supplier'));
       const redo=forced?(INV.find(x=>x.id===forced.id)||null):dup&&dup.up&&(dup.s==='Unknown supplier'||!(dup.L||[]).length)?dup:null;
-      if(dup&&!redo){BYTES[dup.id]=bytes;DOCS[dup.id]=doc;if(dup.up)shareFile(dup,bytes);li.innerHTML=`<span class="pill dup">double-up</span> <b>${esc(f.name)}</b> is ${esc(dup.s)} ${esc(dup.n)}, which is already in the list (${esc(S(dup).s.toLowerCase())}, job ${esc(job(dup))}). Not added again. Click to open it.`;li.style.cursor='pointer';li.onclick=()=>show(dup.id);lastId=dup.id;continue}
+      if(dup&&!redo){if(dup.up&&!hasPdf(dup)){BYTES[dup.id]=bytes;DOCS[dup.id]=doc;shareFile(dup,bytes)}const ds=S(dup);
+        if(ds.s==='Approved'){const msg=`${dup.s} ${dup.n} was already approved${ds.at?' on '+ddmm(ds.at):''}${ds.by?' by '+ds.by:''} (job ${job(dup)}${ds.dl?', downloaded '+ddmm(ds.dl):''}).`;blocked.push({f:f.name,msg,id:dup.id});
+          li.className='err';li.innerHTML=`<span class="pill dup">already approved</span> <b>${esc(f.name)}</b>: ${esc(msg)} Not added again. Delete this file so it is not paid twice.`;li.style.cursor='pointer';li.onclick=()=>show(dup.id);continue}
+        li.innerHTML=`<span class="pill dup">double-up</span> <b>${esc(f.name)}</b> is ${esc(dup.s)} ${esc(dup.n)}, which is already in the list (${esc(ds.s.toLowerCase())}, job ${esc(job(dup))}). Not added again. Click to open it.`;li.style.cursor='pointer';li.onclick=()=>show(dup.id);lastId=dup.id;continue}
+      {const h=!forced&&!redo&&!r.unreadable&&r.invoice_no&&HIST.find(o=>!o.cr===!r.is_credit&&sameNo(o.n,r.invoice_no)&&(!r.supplier||o.s===r.supplier));
+        if(h){const msg=`${h.s} ${h.n}${h.d?' (dated '+ddmm(h.d)+')':''} was already processed before this app, in your earlier invoices for job ${h.j||'unknown'}.`;blocked.push({f:f.name,msg});
+          li.className='err';li.innerHTML=`<span class="pill dup">already processed</span> <b>${esc(f.name)}</b>: ${esc(msg)} Not added. Delete this file so it is not paid twice.`;continue}}
       const id=redo?redo.id:'u'+Date.now()+Math.floor(Math.random()*1e4);
       const rec=r.unreadable?{id,up:1,s:'Unknown supplier',n:f.name,d:null,j:'Needs Review',m:'none',sub:null,tot:null,e:'',cr:false,f:f.name,L:[],fl:0,dn:0,lines:[]}
         :{id,up:1,s:r.supplier||'Unknown supplier',n:r.invoice_no,po:r.po||'',d:r.date,j:r.job,m:r.job_match,sub:r.subtotal??r.lines.reduce((a,l)=>a+l.line_total,0),tot:r.total,e:r.email||(INV.find(o=>o.s===r.supplier&&o.e)||{}).e||'',cr:r.is_credit,f:f.name,lines:r.lines};
@@ -608,7 +615,11 @@ async function handle(files,target,opts){const forced=opts&&opts.redo;
     }catch(e){li.className='err';li.textContent=`${f.name}: couldn't read it (${e.message||'error'}).`}
   }
   save();fill();stats();list();if(lastId){tab='pdf';show(lastId)}
+  if(blocked.length)dupAlert(blocked);
 }
+function dupAlert(v){const d=document.createElement('dialog');d.className='dupdlg';d.setAttribute('aria-labelledby','dupT');
+  d.innerHTML=`<h2 id="dupT">${v.length===1?'This invoice was':'These '+v.length+' invoices were'} not added</h2><p>${v.length===1?'It has':'They have'} already been approved. Adding ${v.length===1?'it':'them'} again could mean paying twice.</p><ul>${v.map(x=>`<li><b>${esc(x.f)}</b><br>${esc(x.msg)}</li>`).join('')}</ul><p><b>Please delete ${v.length===1?'this PDF':'these PDFs'} from your folder or email</b> so ${v.length===1?'it does':'they do'} not get dropped in again.</p><div class="btns"><button class="btn pri" value="ok">OK, I'll delete ${v.length===1?'it':'them'}</button></div>`;
+  document.body.appendChild(d);d.querySelector('button').onclick=()=>{d.close();d.remove()};d.showModal()}
 /* Dropped folders: read every file inside, sub-folders too. The folder path is kept, so a folder named after a job (OX63) can file invoices that have no job number. */
 async function filesFrom(dt){const items=[...(dt.items||[])].map(it=>it.webkitGetAsEntry&&it.webkitGetAsEntry()).filter(Boolean);
   if(!items.some(en=>en.isDirectory))return [...dt.files];const out=[];
