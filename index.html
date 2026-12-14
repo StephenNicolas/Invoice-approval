@@ -124,6 +124,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .jc .spent{font-size:15px;margin:6px 0 2px}.jc .spent b{font-size:18px;color:#16794b}
 .rjact{white-space:nowrap}.rjact .btn{min-height:36px;font-size:14px;padding:0 10px;margin:2px}.rjjob{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .gsearch{position:relative;flex:1 1 220px;max-width:340px}.gsearch input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:99px;padding:0 16px;font:15px Inter,system-ui,sans-serif;background:var(--card,#fff);color:var(--ink)}.gres{position:absolute;top:48px;right:0;width:min(560px,92vw);max-height:70vh;overflow:auto;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.18);z-index:30}.gres button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 12px;font:14px Inter,system-ui,sans-serif;color:var(--ink);cursor:pointer}.gres button:hover,.gres button:focus{background:var(--zone);outline:none}.gres .gr{color:var(--mute);white-space:nowrap}
+.bd.od{border-left:5px solid #c77700;display:flex;flex-direction:column;align-items:flex-start}.bd.od.due{border-left-color:#d1242f;background:light-dark(#fff4f2,#2a1514)}.bd.od .btn{min-height:36px;font-size:14px}.bd.od .btn small{font-weight:400;opacity:.85}
 .stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
 .apview{display:flex;gap:8px;margin:0 0 10px}.apview button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card,#fff);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}.apview button small{font-weight:500;color:var(--mute)}.apview button[aria-pressed="true"]{background:#16794b;color:#fff;border-color:#16794b}.apview button[aria-pressed="true"] small{color:#dfe9dd}
 .aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
@@ -336,6 +337,20 @@ function filtered(){
   return INV.filter(i=>(!ty||(ty==='C'?!!i.cr:!i.cr&&kind(i)===ty))&&(sa||!arch(i))&&(!mine||jobPM(i)===pmName)&&(!j||job(i)===j)&&(!s||i.s===s)&&(t==='*'||(t?S(i).s===t:S(i).s!=='Approved'&&S(i).s!=='Rejected'))&&(!f||i.fl)&&(!$('fAlt').checked||i.sv>0)&&(!q||srchText(i).includes(q)));
 }
 /* Admin tracker: what is waiting for a PM, what came back approved or rejected */
+/* PM reminders: invoices waiting for a PM for more than 48 hours, one email per PM from admin */
+const waitedMs=i=>{const s=S(i);return s.sentAt?Date.now()-s.sentAt:s.sent?Date.now()-new Date(s.sent+'T09:00:00').getTime():0};
+const overdue=v=>v.filter(i=>waitedMs(i)>=48*3600e3);
+function odCard(wait){const od=overdue(wait);if(!od.length)return '';const by={};od.forEach(i=>(by[jobPM(i)||'no PM set']??=[]).push(i));
+  const due=Object.values(by).flat().filter(i=>!S(i).rm||Date.now()-new Date(S(i).rm+'T09:00:00').getTime()>=48*3600e3).length;
+  return `<div class="bd od ${due?'due':''}" role="group" aria-label="Waiting over 48 hours"><b>${od.length}</b>waiting over 48 hours<small>${due?'Send the PM a reminder to approve them.':'Reminders sent. Send again if still waiting.'}</small>
+    <span class="btns" style="margin:6px 0 0">${Object.entries(by).map(([p,v])=>{const last=v.map(i=>S(i).rm).filter(Boolean).sort().pop();return `<button class="btn ${due?'pri':''}" data-remind="${esc(p)}" ${p==='no PM set'||!pmMail(p)?'disabled title="Add this PM\'s email on the Home page"':''}>Email ${esc(p.split(' ')[0])} (${v.length})${last?` <small>· reminded ${ddmm(last)}</small>`:''}</button>`}).join('')}</span></div>`}
+function remindPM(p){const v=overdue(live().filter(i=>S(i).s==='Awaiting PM'&&jobPM(i)===p)).sort((a,b)=>waitedMs(b)-waitedMs(a));if(!v.length)return;
+  const days=i=>Math.floor(waitedMs(i)/864e5),url=location.origin+location.pathname,first=p.split(' ')[0];
+  const lines=v.slice(0,25).map(i=>`- ${job(i)} · ${i.s} ${i.n} · ${money(amt(i))} ex GST · sent ${ddmm(S(i).sent)} (${days(i)} day${days(i)===1?'':'s'})`).join('\n')+(v.length>25?`\n- and ${v.length-25} more`:'');
+  const subj=`Reminder: ${v.length} invoice${v.length===1?'':'s'} waiting for your approval`;
+  const body=`Hi ${first},\n\n${v.length===1?'This invoice has':'These invoices have'} been waiting for your approval for more than 48 hours:\n\n${lines}\n\nPlease approve or reject ${v.length===1?'it':'them'} in the invoice app, on your tab (${p}):\n${url}\n\nThanks,\n`;
+  location.href=`mailto:${encodeURIComponent(pmMail(p))}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+  v.forEach(i=>{st[i.id]={...S(i),rm:todayISO()}});save();board()}
 function board(){
   const b=$('board');if(!b)return;
   if(role==='pm'){if(!pmName){b.innerHTML='';return}const w=live().filter(i=>S(i).s==='Awaiting PM'&&jobPM(i)===pmName),nn=w.filter(i=>S(i).nP).length,t=$('fSt').value;
@@ -346,6 +361,7 @@ function board(){
   const old=wait.reduce((m,i)=>S(i).sent&&(!m||S(i).sent<m)?S(i).sent:m,'');
   const nA=k=>k.filter(i=>S(i).nA).length;
   b.innerHTML=`<button class="bd wait" data-st="Awaiting PM" aria-pressed="${t==='Awaiting PM'}"><b>${wait.length}</b>waiting for PM approval<small>${wait.length?Object.entries(who).map(([p,c])=>`${esc(p)} ${c}`).join(' · ')+(old?` · oldest sent ${ddmm(old)}`:''):'Nothing waiting'}</small></button>
+    ${odCard(wait)}
     <button class="bd ok" data-st="Approved" aria-pressed="${t==='Approved'}"><b>${apr.length}</b>approved${nA(apr)?`<span class="newb">${nA(apr)} new</span>`:''}<small>${apr.length?'Approved in the app. The rest are in Approved, by job.':'None approved in the app yet'}</small></button>
     ${(()=>{const a=L.filter(i=>i.sv>0),t=a.reduce((x,i)=>x+i.sv,0);return a.length?`<button class="bd" style="border-left:5px solid #7a2fb8" data-alt="1" aria-pressed="${$('fAlt').checked}"><b>${money(t)}</b>could have been saved<small>${a.length} invoice${a.length>1?'s':''} with items cheaper at another supplier</small></button>`:''})()}
     <button class="bd no" data-st="Rejected" aria-pressed="${t==='Rejected'}"><b>${rej.length}</b>rejected${nA(rej)?`<span class="newb">${nA(rej)} new</span>`:''}<small>${rej.length?'Read the PM comment and chase the supplier':'None rejected'}</small></button>
@@ -431,7 +447,7 @@ function show(id,auto){
   on('arc',()=>{setS(i,{a:arch(i)?0:1});stats();list();show(i.id)});
   {const g=document.querySelector('#det [data-goto]');if(g)g.onclick=()=>show(g.dataset.goto)}
   on('delI',e=>{const t=e.target;if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Sure? Delete '+i.s+' '+i.n+' for everyone';t.classList.add('no');return}delInvs([i]);$('det').innerHTML='<p class="empty">Deleted. Pick an invoice on the left.</p>'});
-  on('toPM',()=>{setS(i,{an:$('an').value,s:'Awaiting PM',sent:todayISO(),nA:0,nP:1});roles(false);stats();list();show(i.id)});
+  on('toPM',()=>{setS(i,{an:$('an').value,s:'Awaiting PM',sent:todayISO(),sentAt:Date.now(),rm:'',nA:0,nP:1});roles(false);stats();list();show(i.id)});
   on('svP',()=>{setS(i,{pc:$('pc').value});show(i.id)});
   on('ap',()=>{setS(i,{pc:$('pc').value,s:'Approved',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
   on('rj',()=>{setS(i,{pc:$('pc').value,s:'Rejected',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
@@ -1127,7 +1143,7 @@ function drawRj(){const v=INV.filter(i=>S(i).s==='Rejected'&&!arch(i)),by={};v.f
     <td class="rjact"><button class="btn" data-rj="open">Open</button><button class="btn pri" data-rj="mail">Email supplier</button><button class="btn" data-rj="chase">${s.ch?'Not chased':'Mark chased'}</button><button class="btn" data-rj="back">Send back to PM</button></td></tr>`}).join('')}</tbody></table></div></details>`).join('')}
 $('rjv').addEventListener('click',e=>{const b=e.target.closest('[data-rj]');if(!b)return;const id=b.closest('tr').dataset.id,i=INV.find(x=>x.id===id);if(!i)return;const a=b.dataset.rj;
   if(a==='chase'){setS(i,{ch:S(i).ch?'':todayISO()});roles(false);drawRj();roles('rejected');return}
-  if(a==='back'){setS(i,{s:'Awaiting PM',nP:1,ps:0,ch:''});stats();roles('rejected');drawRj();return}
+  if(a==='back'){setS(i,{s:'Awaiting PM',sent:todayISO(),sentAt:Date.now(),rm:'',nP:1,ps:0,ch:''});stats();roles('rejected');drawRj();return}
   setRole('admin');$('fSt').value='Rejected';list();show(i.id);if(a==='mail')setTimeout(()=>toMail(),60)});
 function approvedView(){$('rjv').hidden=true;$('jcv').hidden=true;$('dbv').hidden=true;$('home').hidden=true;['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true;$('apv').hidden=false;roles('approved');drawApv()}
 function drawApv(){
@@ -1191,7 +1207,7 @@ $('addSup').onclick=()=>{const tr=document.createElement('tr');tr.innerHTML='<td
 ['fJob','fSup','fType','fSt','fFlag','fAlt','fArch'].forEach(k=>$(k).onchange=list);$('fQ').oninput=list;
 $('list').addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.job'))return;d.open?COLL.delete(d.dataset.job):COLL.add(d.dataset.job);saveColl()},true);
 $('list').onclick=e=>{const cb=e.target.closest('[data-coll]');if(cb){$('list').querySelectorAll('details.job').forEach(d=>{d.open=cb.dataset.coll==='none'});return}const b=e.target.closest('.inv');if(b){show(b.dataset.id);if(e.target.closest('[data-addpo]'))setTimeout(()=>{const p=$('setPO');if(p){p.scrollIntoView({block:'center'});p.focus()}},50)}};
-$('board').onclick=e=>{const al=e.target.closest('[data-alt]');if(al){$('fAlt').checked=!$('fAlt').checked;$('fSt').value='';list();const f=filtered();if(f.length&&$('fAlt').checked)show(f.sort((a,b)=>b.sv-a.sv)[0].id);return}
+$('board').onclick=e=>{const rm=e.target.closest('[data-remind]');if(rm){remindPM(rm.dataset.remind);return}const al=e.target.closest('[data-alt]');if(al){$('fAlt').checked=!$('fAlt').checked;$('fSt').value='';list();const f=filtered();if(f.length&&$('fAlt').checked)show(f.sort((a,b)=>b.sv-a.sv)[0].id);return}
   const c=e.target.closest('[data-st]');if(c){const v=c.dataset.st;$('fSt').value=$('fSt').value===v?'':v;if(v==='Approved'&&$('fSt').value)$('fJob').value='';list();const f=filtered().filter(i=>v!=='Approved'||S(i).at);if(f.length&&$('fSt').value)show((f.find(i=>S(i).nA)||f[0]).id);return}
   if(e.target.closest('#seenAll')){INV.forEach(i=>{if(st[i.id]&&st[i.id].nA)st[i.id].nA=0});save();roles(false);list()}};
 /* ---- shared database: everyone the app is shared with works on the same data, live ---- */
