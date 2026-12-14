@@ -382,7 +382,7 @@ function email(i){
     `\n\nI've attached a copy of your invoice with the price marked in red. Please confirm whether this is correct or send an adjusted invoice.\n\nThanks,\n`;
 }
 const was=l=>String(l[8]).startsWith('PL')?`price list ${price(l[6])}`:`last paid ${price(l[6])} on ${ddmm(l[7])}`;
-const flagText=l=>l[11]==='credit'?`Supplier will credit (${was(l)})`:l[8]==='PLN'?'OK, matches the new increase price':l[11]==='confirmed'&&l[5]==='ok'?'Price confirmed by supplier':l[5]==='check'?`Check: ${was(l)}`:l[5]==='down'?`Cheaper: ${was(l)}`:l[5]==='ok'?(l[8]==='PL'?'OK, matches price list':'OK'):'New item: never bought before';
+const flagText=l=>l[11]==='credit'?`Supplier will credit (${was(l)})`:l[11]==='oneoff'?`One-off payment accepted (${was(l)})`:l[8]==='PLN'?'OK, matches the new increase price':l[11]==='confirmed'&&l[5]==='ok'?'Price confirmed by supplier':l[5]==='check'?`Check: ${was(l)}`:l[5]==='down'?`Cheaper: ${was(l)}`:l[5]==='ok'?(l[8]==='PL'?'OK, matches price list':'OK'):'New item: never bought before';
 function linesTable(i){
   if(!i.L.length)return '<p class="box">No item lines read from this invoice (labour, hire or lump-sum invoice). Check it against the PDF.</p>';
   return `<div class="scroll"><table><thead><tr><th class="num">Item</th><th>Product</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">${PL?'List or last price':'Last price'}</th><th class="num">Change</th><th class="num">Line ex GST</th><th>Flag</th><th>Cheaper elsewhere</th></tr></thead><tbody>`+
@@ -421,7 +421,7 @@ function show(id,auto){
     <div class="tools">${hasPdf&&DL?`<button class="btn" id="dl">${i.fl?'Download PDF for supplier (price rises marked)':'Download PDF'}</button>`:''}${mail?`<button class="btn red" id="goMail">Email supplier about ${i.fl} price rise${i.fl>1?'s':''}</button>`:`<button class="btn" id="goMail">${S(i).s==='Rejected'?'Email supplier: not approved':'Email supplier'}</button>`}</div><p class="note" id="dln"></p>
     ${i.L.length?'<div class="legend"><span class="pill ok">Same price as last time</span>'+(PL?'<span class="pill bad">Above price list, or up 5%+ on last time</span>':'<span class="pill bad">Price up more than 5%</span>')+'<span class="pill dn">Price down more than 5%</span><span class="pill new">New item (never bought before)</span></div>':''}
     <div class="tabs" role="tablist"><button role="tab" id="tP" aria-selected="${tab==='pdf'}">Invoice with flags</button><button role="tab" id="tL" aria-selected="${tab==='lines'}">Line list</button></div>
-    <div id="pane">${tab==='lines'?linesTable(i):hasPdf?'<div class="paper" id="paper"><p class="loadpdf">Opening the invoice…</p></div>':`<label class="mini" id="mini">This invoice's PDF isn't in the prototype (only the newest and flagged ones are). <b>Drop its PDF here</b> to see it marked up.<input type="file" accept=".pdf,application/pdf" style="display:none" id="one"></label>`}</div>
+    <div id="pane">${tab==='lines'?linesTable(i):hasPdf?'<div class="paper" id="paper"><p class="loadpdf">Opening the invoice…</p></div>':`<label class="mini" id="mini">This invoice's PDF isn't saved in the app. <b>Drop its PDF here</b> to see it marked up and save it for everyone.<input type="file" accept=".pdf,application/pdf" style="display:none" id="one"></label>`}</div>
     ${replyBox(i)}
     ${role==='admin'?admin:pm}${mbox}`;
   const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
@@ -585,7 +585,7 @@ async function markup(i){
           const n=document.createElement('div');n.className='pen'+(l[5]==='down'?' down':'');const top=Math.max(ay-4,lastNote+6);
           n.style.left=(vp.width+86)+'px';n.style.top=top+'px';
           n.innerHTML=`Item ${k+1}: ${String(l[8]).startsWith('PL')?'price list':'last paid'} ${esc(price(l[6]))}, now ${esc(price(l[3]))} (${l[9]>0?'+':''}${l[9]}%)<small>${String(l[8]).startsWith('PL')?'From the price list':esc(l[8])+', '+ddmm(l[7])}</small>`;wrap.appendChild(n);lastNote=top+n.offsetHeight;
-        }else{const t=document.createElement('div'),m=l[11]==='credit'?['credit','credit','Supplier will credit']:l[11]==='confirmed'||l[5]==='ok'?['✓','',l[11]==='confirmed'?'Price confirmed by supplier':flagText(l)]:['New item','new','New item: never bought before, so there is no earlier price to compare'];const hb=document.createElement('div');hb.className='band '+(m[1]==='new'?'nw':m[1]==='credit'?'down':'ok');Object.assign(hb.style,{left:ax+'px',top:ay+'px',width:(bx-ax)+'px',height:(by-ay)+'px'});wrap.appendChild(hb);t.className='tick '+m[1];t.textContent=m[0];t.title=m[2];Object.assign(t.style,{left:(vp.width+2)+'px',top:(ay-2)+'px'});wrap.appendChild(t)}
+        }else{const t=document.createElement('div'),m=l[11]==='credit'?['credit','credit','Supplier will credit']:l[11]==='oneoff'?['one-off','credit','One-off payment: this price accepted on this invoice only']:l[11]==='confirmed'||l[5]==='ok'?['✓','',l[11]==='confirmed'?'Price confirmed by supplier':flagText(l)]:['New item','new','New item: never bought before, so there is no earlier price to compare'];const hb=document.createElement('div');hb.className='band '+(m[1]==='new'?'nw':m[1]==='credit'?'down':'ok');Object.assign(hb.style,{left:ax+'px',top:ay+'px',width:(bx-ax)+'px',height:(by-ay)+'px'});wrap.appendChild(hb);t.className='tick '+m[1];t.textContent=m[0];t.title=m[2];Object.assign(t.style,{left:(vp.width+2)+'px',top:(ay-2)+'px'});wrap.appendChild(t)}
         if(l[13]){const n=document.createElement('div');n.className='pen alt';const top=Math.max(ay-4,lastNote+6);n.style.left=(vp.width+86)+'px';n.style.top=top+'px';
           n.innerHTML=`Item ${k+1}: cheaper at ${esc(l[13][0])} ${esc(price(l[13][1]))}<small>${l[13][2]!==l[0]?esc(l[13][2])+' · ':''}${esc(l[13][4])}, ${ddmm(l[13][3])}</small>`;wrap.appendChild(n);lastNote=top+n.offsetHeight}
       });
@@ -817,7 +817,7 @@ function applyPL(){
       if(flag==='check'&&np&&Math.abs(u-np)<=Math.max(0.005,np*0.005)){flag='ok';src='PLN'}
       return [l[0],l[1]||(PL.c.desc>=0?r[PL.c.desc]:''),l[2],l[3],l[4],flag,Math.round(lp*10000)/10000,PL.upd[ri]||PL.loaded,src,ch,ri,rep[k]||'',dv];
     });
-    i.fl=i.L.filter(l=>l[5]==='check'&&l[11]!=='credit').length;i.dn=i.L.filter(l=>l[5]==='down').length;
+    i.fl=i.L.filter(l=>l[5]==='check'&&l[11]!=='credit'&&l[11]!=='oneoff').length;i.dn=i.L.filter(l=>l[5]==='down').length;
   }
   altPrices();
   return hits;
@@ -827,6 +827,7 @@ function reply(i,k,what){
   const l=i.L[k],s=S(i),rep={...(s.rep||{})};
   if(what==='undo'){delete rep[k];setS(i,{rep});applyPL();return 'Reply cleared.'}
   if(what==='credit'){rep[k]='credit';setS(i,{rep});applyPL();return `Noted: ${i.s} will credit item ${k+1}. The price list stays at ${price(l[6])}.`}
+  if(what==='oneoff'){rep[k]='oneoff';setS(i,{rep});applyPL();return `Noted: ${price(l[3])} for item ${k+1} is a one-off payment on this invoice only. The price list stays at ${price(l[6])}, so the next invoice is still checked against it.`}
   rep[k]='confirmed';setS(i,{rep});
   if(!PL){applyPL();return 'Noted as confirmed. Load the price list on Home so confirmed prices are saved into it.'}
   const who=role==='pm'&&pmName?pmName:'Admin',when=todayISO();let ri=l[8]&&l[8].startsWith('PL')?l[10]:null;const dv=l[12]||1;
@@ -841,8 +842,8 @@ function replyBox(i){
   const rows=i.L.map((l,k)=>[k,l]).filter(([,l])=>l[5]==='check'||l[11]);
   if(!rows.length)return '';
   return `<div class="box" id="repbox"><h3>Wholesaler's reply</h3><p class="note" style="margin:0 0 8px">When the wholesaler answers the price query, record it here. "Price confirmed" updates the price list so future invoices are checked against the new price.</p>`+
-    rows.map(([k,l])=>`<div class="rep"><span><b>Item ${k+1}</b> ${esc(l[0])} · charged ${price(l[3])}, ${esc(was(l))}${l[11]==='confirmed'?' · <span class="pill ok">price confirmed</span>':l[11]==='credit'?' · <span class="pill dn">will credit</span>':''}</span>
-      <span class="btns" style="margin:0">${l[11]?`<button class="btn" data-rep="undo" data-k="${k}">Undo</button>`:`<button class="btn pri" data-rep="confirm" data-k="${k}">Price confirmed: make ${price(l[3])} the new price</button><button class="btn" data-rep="credit" data-k="${k}">Will credit / old price stands</button>`}</span></div>`).join('')+
+    rows.map(([k,l])=>`<div class="rep"><span><b>Item ${k+1}</b> ${esc(l[0])} · charged ${price(l[3])}, ${esc(was(l))}${l[11]==='confirmed'?' · <span class="pill ok">price confirmed</span>':l[11]==='credit'?' · <span class="pill dn">will credit</span>':l[11]==='oneoff'?' · <span class="pill new">one-off payment</span>':''}</span>
+      <span class="btns" style="margin:0">${l[11]?`<button class="btn" data-rep="undo" data-k="${k}">Undo</button>`:`<button class="btn pri" data-rep="confirm" data-k="${k}">Price confirmed: make ${price(l[3])} the new price</button><button class="btn" data-rep="credit" data-k="${k}">Will credit / old price stands</button><button class="btn" data-rep="oneoff" data-k="${k}" title="Pay this price on this invoice only. The price list does not change.">One-off payment</button>`}</span></div>`).join('')+
     '<p class="note" id="repn"></p></div>';
 }
 function drawPL(){
