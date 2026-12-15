@@ -931,12 +931,15 @@ function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localSto
 }
 let REREAD=0,CRSCAN=(()=>{try{return +localStorage.getItem('invCrScan')||0}catch(e){return 0}})();
 /* Once per database: look again at invoices already in the app (any status, approved too) and move credits and adjustments into their own section. Only the credit marking changes. */
-async function creditScan(){const V=2;if(CRSCAN>=V||REREAD||!window.pdfjsLib)return;CRSCAN=V;try{localStorage.setItem('invCrScan',V)}catch(e){}
-  const todo=INV.filter(i=>i.up&&!i.cr&&hasPdf(i)),moved=[];
+async function creditScan(){const V=3;if(CRSCAN>=V||REREAD||!window.pdfjsLib)return;CRSCAN=V;try{localStorage.setItem('invCrScan',V)}catch(e){}
+  const todo=INV.filter(i=>i.up&&hasPdf(i)&&(!i.cr||!i.po)),moved=[],poed=[];
   for(const i0 of todo){try{const bytes=await pdfBytes(i0),doc=await pdfjsLib.getDocument({data:bytes,useSystemFonts:true}).promise,lay=await textOf(doc);
-      const r=InvParser.parseInvoice(lay.text,i0.f||'',SUP,{});const i=INV.find(x=>x.id===i0.id);if(r.unreadable||!r.is_credit||!i||i.cr)continue;
+      const r=InvParser.parseInvoice(lay.text,i0.f||'',SUP,{});const i=INV.find(x=>x.id===i0.id);if(r.unreadable||!i)continue;
+      if(!i.po&&r.po){i.po=r.po;if(!(st[i.id]&&st[i.id].po))poed.push(i)}
+      if(!r.is_credit||i.cr)continue;
       i.cr=true;i.L=(i.L||[]).map(l=>{const o=l.slice();if(o[5]==='check'||o[5]==='down')o[5]='ok';return o});i.L0=(i.L0||i.L).map(l=>{const o=l.slice();if(o[5]==='check'||o[5]==='down')o[5]='ok';return o});i.fl=0;i.dn=0;moved.push(i)}catch(e){}}
   save();if(SHARED)pushSettings();
+  if(poed.length){list();if(cur)show(cur.id);const l=$('log');if(l){const li=document.createElement('li');li.innerHTML=`<span class="pill po">PO</span> Found the PO number on ${poed.length} invoice${poed.length===1?'':'s'} already in the app: ${poed.slice(0,12).map(i=>esc(i.s+' '+i.n+' → '+i.po)).join(', ')}${poed.length>12?' …':''}.`;l.prepend(li)}}
   if(moved.length){stats();fill();list();if(!$('home').hidden)drawJobs();const l=$('log');if(l){const li=document.createElement('li');li.innerHTML=`<span class="pill kC">credits</span> Moved ${moved.length} existing credit${moved.length===1?'':'s'} into Credits &amp; adjustments: ${moved.map(i=>esc(i.s+' '+i.n)).join(', ')}.`;l.prepend(li)}}}
 function mergeDups(){const ups=INV.filter(i=>i.up),gone=new Set(),num=i=>Number(String(i.id).replace(/\D/g,''))||0;let n=0;
   for(const a of ups)for(const b of ups){if(a===b||gone.has(a.id)||gone.has(b.id)||a.s!==b.s||!!a.cr!==!!b.cr||!sameNo(a.n,b.n))continue;
