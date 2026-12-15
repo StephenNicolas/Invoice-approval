@@ -128,6 +128,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .amted .amtgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0}.amted label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}.amted label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}.amted input:not([type=checkbox]){font:16px Inter,system-ui,sans-serif;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--card,#fff);color:var(--ink)}
 .lgf{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}.lgf label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}.lgf select,.lgf input{font:15px Inter,system-ui,sans-serif;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--card,#fff);color:var(--ink)}.lgtab td{vertical-align:top}
 .logbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 4px;font-size:13px;color:var(--mute)}.logbar .btn{min-height:34px;font-size:14px}
+.pg{position:relative}.postamp{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;align-items:center;padding:6px 12px;border:2px solid #1d4f91;border-radius:8px;background:rgba(255,255,255,.92);color:#1d4f91;font:600 12px Inter,system-ui,sans-serif;transform:rotate(-2deg);box-shadow:0 2px 6px rgba(0,0,0,.15);pointer-events:none}.postamp b{font-size:18px;letter-spacing:.5px}.postamp small{font-weight:500;font-size:11px}
 .stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
 .apview{display:flex;gap:8px;margin:0 0 10px}.apview button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card,#fff);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}.apview button small{font-weight:500;color:var(--mute)}.apview button[aria-pressed="true"]{background:#16794b;color:#fff;border-color:#16794b}.apview button[aria-pressed="true"] small{color:#dfe9dd}
 .aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
@@ -543,7 +544,7 @@ async function download(i,noteId,opts){
         text1:`Item ${k+1}: charged ${price(l[3])}. ${String(l[8]).startsWith('PL')?'Agreed price':'Last time we paid'} ${price(l[6])} (+${l[9]}%)`,text2:String(l[8]).startsWith('PL')?'As per our agreed price list':`Your invoice ${l[8]}, ${ddmm(l[7])}`})});
     const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
     const stamp=i.fl?`Price query from Oxford Electrical, ${ddmm(today)}. Job ${job(i)}. Please check the ${i.fl===1?'price':i.fl+' prices'} marked in red.`:'';
-    const out=await MarkPdf.build(window.PDFLib,await pdfBytes(i),marks,stamp);
+    const out=await MarkPdf.build(window.PDFLib,await pdfBytes(i),marks,stamp,poOf(i)?{po:poOf(i),job:job(i)}:null);
     const name=`${i.s} ${i.n} checked.pdf`.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ');
     if(opts&&opts.bytes)return {out,name};
     await DL.save({filename:name,data:new Blob([out])});say('Saved '+name+'.');
@@ -610,6 +611,7 @@ async function markup(i){
       const page=await doc.getPage(p),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:W/v0.width}),dpr=window.devicePixelRatio||1;
       const wrap=document.createElement('div');wrap.className='pg';const cv=document.createElement('canvas');
       cv.width=vp.width*dpr;cv.height=vp.height*dpr;cv.style.width=vp.width+'px';cv.style.height=vp.height+'px';wrap.appendChild(cv);box.appendChild(wrap);
+      if(p===1&&poOf(i)){const t=document.createElement('div');t.className='postamp';t.innerHTML=`<small>Oxford PO</small><b>${esc(poOf(i))}</b><small>Job ${esc(job(i))}</small>`;wrap.appendChild(t)}
       await page.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:dpr!==1?[dpr,0,0,dpr,0,0]:null}).promise;
       let lastNote=-99;
       i.L.forEach((l,k)=>{const r=pos[k];if(!r||r.page!==p-1)return;
@@ -1114,7 +1116,7 @@ async function makeZip(v,label,n,b){
       const path=`${safe(job(i))}/${KN[grpK(i)].replace('&','and')}/${month}/${safe(i.s)}/${safe(`${i.d||'no date'} ${i.s} ${i.cr?'credit '+i.n:i.n}`)}.pdf`;
       let bytes=null;try{bytes=(i.pdf||i.pdfAsset||BYTES[i.id])?await pdfBytes(i):null}catch(e){}
       if(bytes){const line=s.at?`by ${s.by||'project manager'} on ${ddmm(s.at)}`:'(approved before this app was in use)';
-        let out;try{out=await MarkPdf.approve(window.PDFLib,bytes,line,s.pc||'')}catch(e){out=bytes}
+        let out;try{out=await MarkPdf.approve(window.PDFLib,bytes,line,s.pc||'',poOf(i)?{po:poOf(i),job:job(i)}:null)}catch(e){out=bytes}
         zip.file(path,out,{binary:true})}else missing++;
       rows.push([i.d||'',job(i),KN[grpK(i)],i.s,i.n,poOf(i),i.sub==null?'':amt(i),i.tot??'',s.by||'',s.at||'',s.pc||'',s.an||'',i.fl||0,bytes?path:'PDF not in app']);
     }
