@@ -127,6 +127,7 @@ button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 .bd.od{border-left:5px solid #c77700;display:flex;flex-direction:column;align-items:flex-start}.bd.od.due{border-left-color:#d1242f;background:light-dark(#fff4f2,#2a1514)}.bd.od .btn{min-height:36px;font-size:14px}.bd.od .btn small{font-weight:400;opacity:.85}
 .amted .amtgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0}.amted label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}.amted label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}.amted input:not([type=checkbox]){font:16px Inter,system-ui,sans-serif;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--card,#fff);color:var(--ink)}
 .lgf{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}.lgf label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}.lgf select,.lgf input{font:15px Inter,system-ui,sans-serif;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--card,#fff);color:var(--ink)}.lgtab td{vertical-align:top}
+.logbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 4px;font-size:13px;color:var(--mute)}.logbar .btn{min-height:34px;font-size:14px}
 .stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
 .apview{display:flex;gap:8px;margin:0 0 10px}.apview button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card,#fff);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}.apview button small{font-weight:500;color:var(--mute)}.apview button[aria-pressed="true"]{background:#16794b;color:#fff;border-color:#16794b}.apview button[aria-pressed="true"] small{color:#dfe9dd}
 .aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
@@ -196,6 +197,7 @@ summary::-webkit-details-marker{display:none}
   <label class="drop" id="drop"><input type="file" id="file" accept="application/pdf,.pdf" multiple><b>Drop invoice PDFs or folders here</b><span>or tap to choose files. Each one is read, matched to its job and supplier, and price-checked.</span></label>
   <label class="btn" style="display:flex;justify-content:center;margin:-4px 0 12px;cursor:pointer">Choose a folder of invoices<input type="file" id="dirIn" webkitdirectory multiple hidden></label>
   </div>
+  <div class="logbar" id="logbar" hidden><span id="logN"></span><button class="btn" id="logClr">Clear this list</button></div>
   <ul class="log" id="log" aria-live="polite"></ul>
   <div id="board"></div>
   <nav id="list" aria-label="Invoices by job and supplier"><p class="empty">Loading invoices…</p></nav>
@@ -683,6 +685,9 @@ async function filesFrom(dt){const items=[...(dt.items||[])].map(it=>it.webkitGe
 function pdfsOnly(f){const v=f.filter(x=>/\.pdf$/i.test(x.name)||x.type==='application/pdf'),skip=f.length-v.length;
   if(skip&&f.some(x=>x._path)){const l=$('log');if(l){const li=document.createElement('li');li.textContent=`Folder read: ${v.length} PDF${v.length===1?'':'s'} found${skip?`, ${skip} other file${skip===1?'':'s'} skipped`:''}.`;l.prepend(li)}}
   v.sort((a,b)=>(a._path||a.name).localeCompare(b._path||b.name));return v}
+/* Drop list: a Clear button, and it keeps only the latest 60 messages. The messages are only on this computer. */
+new MutationObserver(()=>{const l=$('log'),n=l.children.length;while(l.children.length>60)l.lastElementChild.remove();$('logbar').hidden=!n;$('logN').textContent=n?`${n} message${n===1?'':'s'} from dropping invoices`:''}).observe($('log'),{childList:true});
+$('logClr').onclick=()=>{$('log').innerHTML=''};
 function dz(el,cb){
   el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('over')});
   el.addEventListener('dragleave',()=>el.classList.remove('over'));
